@@ -1,0 +1,6 @@
+# Overrides for a full catalogue release on the cluster.
+shards:
+  max_fasta_gb: 40
+  max_sequences: 10000000
+subset:
+  enabled: false

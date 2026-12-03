@@ -4,6 +4,25 @@ catalogue:
   # Every release is built in its own folder: <output_dir>/<version>/
   output_dir: catalogue
 
+# Shards: the unit of computation on the cluster. Built separately per
+# source, from individual sequences assigned at random (fixed seed).
+# Limits required by the alignment program:
+#   uncompressed FASTA < 40 GB and < 10 million sequences per shard.
+# Tiny values here so the local test still gives several shards;
+# real values are in workflow/config/hpc.yaml.
+shards:
+  max_fasta_gb: 0.05
+  max_sequences: 2000
+  seed: 12345
+
+# Local test subset. Applied AFTER best-per-species, so the selection
+# logic is identical to a full release. Disabled on the cluster.
+subset:
+  enabled: true
+  n_genomes: 12
+  max_genome_size_mb: 60
+  seed: 12345
+
 # Each source produces its own FASTA shards and acc2taxid table.
 # The source "type" decides which rules build it.
 sources:

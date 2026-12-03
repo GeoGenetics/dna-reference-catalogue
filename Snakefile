@@ -17,5 +17,4 @@ include: "workflow/rules/ncbi_genomes.smk"
 
 rule all:
     input:
-        expand(f"{META}/{{source}}.metadata_filter.jsonl.gz", source=NCBI_GENOME_SOURCES),
-        expand(f"{META}/{{source}}.select_log.tsv", source=NCBI_GENOME_SOURCES),
+        expand(f"{META}/{{source}}.selected.tsv", source=NCBI_GENOME_SOURCES),

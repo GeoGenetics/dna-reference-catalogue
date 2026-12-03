@@ -80,3 +80,27 @@ rule select_best:
             --species-lost {output.lost} \
             --log {output.log}
         """
+
+
+checkpoint select_genomes:
+    """Choose the genomes to download for this build (local subset or all)."""
+    input:
+        f"{META}/{{source}}.metadata_filter.tsv",
+    output:
+        f"{META}/{{source}}.selected.tsv",
+    wildcard_constraints:
+        source="|".join(NCBI_GENOME_SOURCES),
+    params:
+        subset=(
+            f"--subset-n {config['subset']['n_genomes']} "
+            f"--subset-max-genome-bp {int(config['subset']['max_genome_size_mb'] * 1e6)} "
+            f"--subset-seed {config['subset']['seed']}"
+            if config["subset"]["enabled"] else ""
+        ),
+    shell:
+        """
+        python3 src/select_genomes.py \
+            --table {input} \
+            {params.subset} \
+            --selected {output}
+        """
