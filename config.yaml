@@ -26,3 +26,7 @@ sources:
       min_genome_coverage: 10          # missing value passes
       max_number_of_contigs: 33000     # missing value passes
       max_gap_ratio: 1.1               # total length / ungapped length
+    # One assembly per species (see src/select_best.py for the ranking).
+    select_best:
+      rank: species
+      prefer_refseq: true
