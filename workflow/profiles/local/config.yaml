@@ -1,0 +1,7 @@
+executor: local
+cores: 4
+use-conda: true
+
+rerun-triggers:
+  - mtime
+  - input

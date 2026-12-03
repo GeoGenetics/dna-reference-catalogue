@@ -1,0 +1,18 @@
+configfile: "config.yaml"
+
+VERSION = config["catalogue"]["version"]
+BUILD = f"{config['catalogue']['output_dir']}/{VERSION}"
+META = f"{BUILD}/metadata"
+
+SOURCES = config["sources"]
+NCBI_GENOME_SOURCES = [
+    name for name, src in SOURCES.items() if src["type"] == "ncbi_genomes"
+]
+
+
+include: "workflow/rules/ncbi_genomes.smk"
+
+
+rule all:
+    input:
+        expand(f"{META}/{{source}}.metadata_raw.jsonl.gz", source=NCBI_GENOME_SOURCES),

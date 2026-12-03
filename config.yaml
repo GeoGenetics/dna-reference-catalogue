@@ -1,0 +1,14 @@
+catalogue:
+  # Release version = snapshot date (YYYYMMDD).
+  version: "20261203"
+  # Every release is built in its own folder: <output_dir>/<version>/
+  output_dir: catalogue
+
+# Each source produces its own FASTA shards and acc2taxid table.
+# The source "type" decides which rules build it.
+sources:
+  wgs_eukaryota:
+    type: ncbi_genomes
+    taxon: eukaryota
+    exclude_atypical: true
+    assembly_version: latest

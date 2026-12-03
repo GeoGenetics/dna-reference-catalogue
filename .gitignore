@@ -1,0 +1,19 @@
+# Catalogue builds (large, not in Git)
+catalogue/
+
+# Snakemake
+.snakemake/
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# NCBI downloads
+*.zip
+
+# Secrets and machine-specific settings
+.env
+workflow/config/local.yaml
