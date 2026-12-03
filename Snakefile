@@ -1,5 +1,7 @@
 configfile: "config.yaml"
 
+import json
+
 VERSION = config["catalogue"]["version"]
 BUILD = f"{config['catalogue']['output_dir']}/{VERSION}"
 META = f"{BUILD}/metadata"
@@ -15,4 +17,5 @@ include: "workflow/rules/ncbi_genomes.smk"
 
 rule all:
     input:
-        expand(f"{META}/{{source}}.metadata_raw.jsonl.gz", source=NCBI_GENOME_SOURCES),
+        expand(f"{META}/{{source}}.metadata_qc.jsonl.gz", source=NCBI_GENOME_SOURCES),
+        expand(f"{META}/{{source}}.filter_log.tsv", source=NCBI_GENOME_SOURCES),

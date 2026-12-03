@@ -16,4 +16,4 @@ __pycache__/
 
 # Secrets and machine-specific settings
 .env
-workflow/config/local.yaml
+workflow/config/local.yamlscratch/

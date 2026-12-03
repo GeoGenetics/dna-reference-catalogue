@@ -12,3 +12,17 @@ sources:
     taxon: eukaryota
     exclude_atypical: true
     assembly_version: latest
+    # Assembly filters, applied to metadata BEFORE any download.
+    # Same as the jq filter in GeoGenetics v3 run.sh.
+    filters:
+      assembly_status: current
+      exclude_genome_notes:
+        - genus undefined
+        - superseded by newer assembly for species
+      exclude_hybrids: true            # organism name contains " x "
+      exclude_biosample_owners:
+        - Iridian Genomes
+      min_contig_n50: 45110            # missing value passes
+      min_genome_coverage: 10          # missing value passes
+      max_number_of_contigs: 33000     # missing value passes
+      max_gap_ratio: 1.1               # total length / ungapped length

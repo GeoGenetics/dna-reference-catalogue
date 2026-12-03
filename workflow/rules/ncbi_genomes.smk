@@ -25,3 +25,26 @@ rule metadata_raw:
             --as-json-lines 2>> {log} | gzip > {output.jsonl}
         date "+%Y-%m-%d" > {output.date}
         """
+
+
+rule filter_metadata:
+    """Apply assembly filters to the metadata (before any genome download)."""
+    input:
+        f"{META}/{{source}}.metadata_raw.jsonl.gz",
+    output:
+        jsonl=f"{META}/{{source}}.metadata_qc.jsonl.gz",
+        log=f"{META}/{{source}}.filter_log.tsv",
+        report=f"{META}/{{source}}.filter_report.tsv.gz",
+    wildcard_constraints:
+        source="|".join(NCBI_GENOME_SOURCES),
+    params:
+        filters=lambda wc: json.dumps(SOURCES[wc.source]["filters"]),
+    shell:
+        """
+        python3 src/filter_metadata.py \
+            --input {input} \
+            --filters {params.filters:q} \
+            --output {output.jsonl} \
+            --log {output.log} \
+            --report {output.report}
+        """
