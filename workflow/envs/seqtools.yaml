@@ -1,0 +1,8 @@
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - seqkit=2.14.0
+  - htslib=1.25
+  - samtools=1.25

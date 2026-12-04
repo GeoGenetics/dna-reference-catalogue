@@ -15,17 +15,16 @@ NCBI_GENOME_SOURCES = [
 
 include: "workflow/rules/taxonomy.smk"
 include: "workflow/rules/ncbi_genomes.smk"
+include: "workflow/rules/sequence_filters.smk"
 
 
-def all_raw_genomes(wildcards):
-    """The raw FASTA of every selected genome of every NCBI source."""
-    return [
-        f"{DATA}/{source}/raw/{accession}.fna.gz"
-        for source in NCBI_GENOME_SOURCES
-        for accession in selected_accessions(source)
-    ]
+def genomes_of(source):
+    """The genomes of one source in this build, whatever the source type."""
+    if SOURCES[source]["type"] == "ncbi_genomes":
+        return selected_accessions(source)
+    raise ValueError(f"unknown source type for {source}")
 
 
 rule all:
     input:
-        all_raw_genomes,
+        expand(f"{META}/{{source}}.sequence_filters.log.tsv", source=SOURCES),

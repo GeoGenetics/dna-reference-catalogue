@@ -50,3 +50,14 @@ sources:
     select_best:
       rank: species
       prefer_refseq: true
+    # STAGE 2 - sequence filters: applied to every downloaded genome, in
+    # this order. Each step removes or changes sequences; every removal or
+    # change is reported. Same as run.sh: remove gaps, drop < 1000 bp.
+    sequence_filters:
+      - filter: remove_gaps
+      - filter: min_length
+        min_length: 1000
+    # Final stage-2 check: a genome with less than this left is rejected.
+    genome_check:
+      min_sequences: 1
+      min_bp: 1
