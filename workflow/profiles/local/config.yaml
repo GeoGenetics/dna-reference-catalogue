@@ -2,6 +2,10 @@ executor: local
 cores: 4
 use-conda: true
 
+# At most 2 downloads from NCBI at the same time.
+resources:
+  - ncbi_connections=2
+
 rerun-triggers:
   - mtime
   - input

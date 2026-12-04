@@ -1,8 +1,13 @@
 # Rules for sources of type "ncbi_genomes" (assemblies from NCBI Datasets).
 #
-# STAGE 1 - from NCBI metadata to the list of genomes to download:
+# STAGE 1 - from NCBI metadata to the raw genomes:
 #   metadata_raw -> filter_metadata -> select_best -> select_genomes
+#   -> download_genome
 # Nothing but metadata is downloaded until select_genomes has run.
+#
+# Like every source type, it ends by delivering the two things stage 2 needs:
+#   metadata/{source}.selected.tsv       the genomes in this build
+#   data/{source}/raw/{accession}.fna.gz  one raw FASTA per genome
 
 
 rule metadata_raw:
@@ -108,3 +113,31 @@ checkpoint select_genomes:
             {params.subset} \
             --selected {output}
         """
+
+
+def selected_accessions(source):
+    """Accessions chosen by the select_genomes checkpoint for one source."""
+    path = checkpoints.select_genomes.get(source=source).output[0]
+    with open(path) as handle:
+        return [row["accession"] for row in csv.DictReader(handle, delimiter="\t")]
+
+
+rule download_genome:
+    """Download one selected genome from NCBI (end of stage 1)."""
+    output:
+        temp(f"{DATA}/{{source}}/raw/{{accession}}.fna.gz"),
+    wildcard_constraints:
+        source="|".join(NCBI_GENOME_SOURCES),
+        accession=r"GC[AF]_\d+\.\d+",
+    conda:
+        "../envs/datasets.yaml"
+    resources:
+        ncbi_connections=1,
+    retries: 3
+    log:
+        f"{BUILD}/logs/{{source}}/download/{{accession}}.log",
+    shell:
+        "python3 src/download_genome.py {wildcards.accession} {output} > {log} 2>&1"
+
+
+        
