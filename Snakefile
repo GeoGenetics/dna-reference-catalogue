@@ -18,6 +18,7 @@ include: "workflow/rules/ncbi_genomes.smk"
 include: "workflow/rules/sequence_filters.smk"
 include: "workflow/rules/shards.smk"
 include: "workflow/rules/annotation.smk"
+include: "workflow/rules/release.smk"
 
 
 def genomes_of(source):
@@ -29,5 +30,7 @@ def genomes_of(source):
 
 rule all:
     input:
-        expand(f"{META}/{{source}}.shards.summary.tsv", source=SOURCES),
-        expand(f"{META}/{{source}}.sequences.log.tsv", source=SOURCES),
+        f"{RELEASE}/config.used.yaml",
+        f"{RELEASE}/versions.tsv",
+        f"{RELEASE}/summary.tsv",
+        f"{RELEASE}/validation.tsv",
