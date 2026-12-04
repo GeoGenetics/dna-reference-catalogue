@@ -141,3 +141,24 @@ rule download_genome:
 
 
         
+
+rule sequence_report:
+    """NCBI's sequence report of one genome: molecule type of every sequence (metadata only)."""
+    output:
+        f"{DATA}/{{source}}/sequence_reports/{{accession}}.jsonl.gz",
+    wildcard_constraints:
+        source="|".join(NCBI_GENOME_SOURCES),
+        accession=r"GC[AF]_\d+\.\d+",
+    conda:
+        "../envs/datasets.yaml"
+    resources:
+        ncbi_connections=1,
+    retries: 3
+    log:
+        f"{BUILD}/logs/{{source}}/sequence_report/{{accession}}.log",
+    shell:
+        """
+        datasets summary genome accession {wildcards.accession} \
+            ${{NCBI_API_KEY:+--api-key "$NCBI_API_KEY"}} \
+            --report sequence --as-json-lines 2> {log} | gzip > {output}
+        """
