@@ -31,9 +31,10 @@ sources:
     taxon: eukaryota
     exclude_atypical: true
     assembly_version: latest
-    # Assembly filters, applied to metadata BEFORE any download.
-    # Same as the jq filter in GeoGenetics v3 run.sh.
-    filters:
+    # STAGE 1 - metadata filters: applied to the source's metadata BEFORE
+    # download, to decide which genomes are downloaded.
+    # For ncbi_genomes sources: same as the jq filter in v3 run.sh.
+    metadata_filters:
       assembly_status: current
       exclude_genome_notes:
         - genus undefined

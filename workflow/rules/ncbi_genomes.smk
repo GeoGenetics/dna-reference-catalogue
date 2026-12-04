@@ -1,4 +1,8 @@
 # Rules for sources of type "ncbi_genomes" (assemblies from NCBI Datasets).
+#
+# STAGE 1 - from NCBI metadata to the list of genomes to download:
+#   metadata_raw -> filter_metadata -> select_best -> select_genomes
+# Nothing but metadata is downloaded until select_genomes has run.
 
 
 rule metadata_raw:
@@ -28,41 +32,41 @@ rule metadata_raw:
 
 
 rule filter_metadata:
-    """Apply assembly filters to the metadata (before any genome download)."""
+    """STAGE 1: apply metadata filters to NCBI assembly metadata (before any download)."""
     input:
         f"{META}/{{source}}.metadata_raw.jsonl.gz",
     output:
-        jsonl=f"{META}/{{source}}.metadata_qc.jsonl.gz",
-        log=f"{META}/{{source}}.filter_log.tsv",
-        report=f"{META}/{{source}}.filter_report.tsv.gz",
+        passed=f"{META}/{{source}}.metadata_filters.passed.jsonl.gz",
+        log=f"{META}/{{source}}.metadata_filters.log.tsv",
+        report=f"{META}/{{source}}.metadata_filters.report.tsv.gz",
     wildcard_constraints:
         source="|".join(NCBI_GENOME_SOURCES),
     params:
-        filters=lambda wc: json.dumps(SOURCES[wc.source]["filters"]),
+        filters=lambda wc: json.dumps(SOURCES[wc.source]["metadata_filters"]),
     shell:
         """
-        python3 src/filter_metadata.py \
+        python3 src/metadata_filters/ncbi.py \
             --input {input} \
             --filters {params.filters:q} \
-            --output {output.jsonl} \
+            --output {output.passed} \
             --log {output.log} \
             --report {output.report}
         """
 
 
 rule select_best:
-    """Choose one assembly per species; list species lost by the filters."""
+    """Choose one assembly per species; list species lost by the metadata filters."""
     input:
-        jsonl=f"{META}/{{source}}.metadata_qc.jsonl.gz",
-        report=f"{META}/{{source}}.filter_report.tsv.gz",
+        passed=f"{META}/{{source}}.metadata_filters.passed.jsonl.gz",
+        report=f"{META}/{{source}}.metadata_filters.report.tsv.gz",
         nodes=f"{TAXDUMP}/nodes.dmp",
         names=f"{TAXDUMP}/names.dmp",
         merged=f"{TAXDUMP}/merged.dmp",
     output:
-        jsonl=f"{META}/{{source}}.metadata_filter.jsonl.gz",
-        table=f"{META}/{{source}}.metadata_filter.tsv",
+        jsonl=f"{META}/{{source}}.best_per_species.jsonl.gz",
+        table=f"{META}/{{source}}.best_per_species.tsv",
         lost=f"{META}/{{source}}.species_lost.tsv",
-        log=f"{META}/{{source}}.select_log.tsv",
+        log=f"{META}/{{source}}.best_per_species.log.tsv",
     wildcard_constraints:
         source="|".join(NCBI_GENOME_SOURCES),
     params:
@@ -71,7 +75,7 @@ rule select_best:
     shell:
         """
         python3 src/select_best.py \
-            --input {input.jsonl} \
+            --input {input.passed} \
             --filter-report {input.report} \
             --taxdump {TAXDUMP} \
             --rank {params.rank} {params.refseq} \
@@ -85,7 +89,7 @@ rule select_best:
 checkpoint select_genomes:
     """Choose the genomes to download for this build (local subset or all)."""
     input:
-        f"{META}/{{source}}.metadata_filter.tsv",
+        f"{META}/{{source}}.best_per_species.tsv",
     output:
         f"{META}/{{source}}.selected.tsv",
     wildcard_constraints:

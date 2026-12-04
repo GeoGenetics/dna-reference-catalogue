@@ -1,4 +1,4 @@
-"""Apply assembly filters to NCBI Datasets metadata (no sequences needed).
+"""STAGE 1 - metadata filters for NCBI Datasets assembly metadata (before download).
 
 Re-implements the jq filter for Eukaryota WGS from the GeoGenetics v3
 reference catalogue (run.sh). Filters are applied in a fixed order, and
