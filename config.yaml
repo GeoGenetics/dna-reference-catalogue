@@ -12,7 +12,8 @@ catalogue:
 # real values are in workflow/config/hpc.yaml.
 shards:
   max_fasta_gb: 0.05
-  max_sequences: 2000
+  max_sequences: 300
+  line_width: 60        # FASTA line width in shards (fixes the file size)
   seed: 12345
 
 # Local test subset. Applied AFTER best-per-species, so the selection
