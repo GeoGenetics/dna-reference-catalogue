@@ -36,8 +36,10 @@ def main():
                      if name.endswith("_genomic.fna") and "_from_genomic" not in name]
             if len(fasta) != 1:
                 sys.exit(f"{accession}: expected 1 genome FASTA in the download, found {len(fasta)}")
-
-            with archive.open(fasta[0]) as src, gzip.open(output, "wb") as dst:
+                
+            # compresslevel=1: level 9 (Python's default) runs at ~2 MB/s on DNA
+            # and took hours per large genome. This file is temporary.
+            with archive.open(fasta[0]) as src, gzip.open(output, "wb", compresslevel=1) as dst:
                 if src.peek(1)[:1] != b">":
                     sys.exit(f"{accession}: downloaded file is not FASTA")
                 shutil.copyfileobj(src, dst)
