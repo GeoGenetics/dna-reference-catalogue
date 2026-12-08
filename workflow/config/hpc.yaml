@@ -1,6 +1,10 @@
 # Overrides for a full catalogue release on the cluster.
+# Limits required by DRAGEN (the aligner that uses the shards):
+#   uncompressed FASTA < 40 GB per shard (team decision)
+#   at most 16,777,215 sequences per shard (DRAGEN maximum, 2^24 - 1);
+#   shards are kept strictly below this value.
 shards:
   max_fasta_gb: 40
-  max_sequences: 10000000
+  max_sequences: 16777215
 subset:
   enabled: false
