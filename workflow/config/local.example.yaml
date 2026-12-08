@@ -1,0 +1,7 @@
+# Machine-specific settings. Copy to workflow/config/local.yaml (not in Git)
+# and edit. Read automatically by the Snakefile when it exists.
+catalogue:
+  # Root for the large files:
+  #   <data_dir>/work/<version>/   genomes and shards while building
+  #   <data_dir>/releases/         published releases for users
+  data_dir: /path/to/large/storage/dna-reference-catalogue

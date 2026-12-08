@@ -1,6 +1,6 @@
-# STEP 8 - release summary and release-wide validation.
+# STEP 8 - release summary and release-wide validation (step 9: publish).
 #
-# Written to catalogue/<version>/release/:
+# Written to <output_dir>/<version>/release/:
 #   config.used.yaml     the exact settings this release was built with
 #   versions.tsv         pipeline commit, snapshot dates, tool versions
 #   summary.tsv          key numbers of every source, step by step
@@ -87,8 +87,32 @@ rule validate_release:
         line_width=config["shards"]["line_width"],
     shell:
         """
-        python3 src/release/validate.py --build {BUILD} --sources {params.sources} \
+        python3 src/release/validate.py --build {BUILD} --data-dir {DATA} --sources {params.sources} \
             --taxdump {TAXDUMP} --max-bytes {params.max_bytes} \
             --max-sequences {params.max_sequences} --line-width {params.line_width} \
             --output {output}
+        """
+
+
+# STEP 9 - publish a validated release for users. NOT part of "all": run it
+# on purpose, with a release name, e.g.
+#   snakemake publish --config 'catalogue={"version": "2027-06"}'
+# Writes <releases>/<version>/ (read-only) and points <releases>/latest at it.
+rule publish:
+    """Copy (hard-link) shards, acc2taxid, taxdump and reports into a read-only release."""
+    localrule: True
+    input:
+        reports=[f"{RELEASE}/{name}" for name in
+                 ("versions.tsv", "summary.tsv", "validation.tsv", "config.used.yaml")],
+        acc2taxid=[f"{BUILD}/taxonomy/ncbi/{s}.acc2taxid.gz" for s in SOURCES],
+        taxdump=rules.taxdump.output,
+    output:
+        f"{RELEASE}/published.tsv",
+    params:
+        sources=",".join(f"{name}:{src['type']}" for name, src in SOURCES.items()),
+    shell:
+        """
+        python3 src/release/publish.py --version {VERSION} --build {BUILD} \
+            --data-dir {DATA} --taxdump {TAXDUMP} --sources {params.sources} \
+            --releases {RELEASES} --record {output}
         """

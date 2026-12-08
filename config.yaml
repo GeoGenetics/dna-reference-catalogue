@@ -1,8 +1,17 @@
 catalogue:
-  # Release version = snapshot date (YYYYMMDD).
-  version: "20261203"
-  # Every release is built in its own folder: <output_dir>/<version>/
+  # Name of this build, and of its folders. "dev" while developing and
+  # testing, so one folder is reused. For a release, set the release name
+  # (e.g. "2027-06"): the NCBI snapshot dates are recorded separately in
+  # release/versions.tsv.
+  version: dev
+  # Metadata, taxonomy, logs and release reports: <output_dir>/<version>/
   output_dir: catalogue
+  # Root for the large files, set per machine in workflow/config/local.yaml
+  # (not in Git):
+  #   <data_dir>/work/<version>/   genomes and shards while building
+  #   <data_dir>/releases/         published releases for users (step 9)
+  # Empty = <output_dir>/<version>/data/ and <output_dir>/releases/
+  data_dir: ""
 
 # Shards: the unit of computation on the cluster. Built separately per
 # source, from individual sequences assigned at random (fixed seed).

@@ -21,6 +21,8 @@ from pathlib import Path
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build", required=True)
+    parser.add_argument("--data-dir", default="",
+                        help="genomes and shards (default: <build>/data)")
     parser.add_argument("--sources", required=True, help="comma-separated source names")
     parser.add_argument("--taxdump", required=True)
     parser.add_argument("--max-bytes", type=int, required=True)
@@ -30,6 +32,7 @@ def main():
     args = parser.parse_args()
 
     build = Path(args.build)
+    data = Path(args.data_dir) if args.data_dir else build / "data"
     results = []
 
     def record(check, source, ok, detail):
@@ -43,7 +46,7 @@ def main():
     seen = {}  # sequence ID -> source:shard
     duplicates = []
     for source in args.sources.split(","):
-        shard_dir = build / "data" / source / "shards"
+        shard_dir = data / source / "shards"
         ids, bp = set(), 0
         bad_shards = []
         for fai in sorted(shard_dir.glob(f"{source}.*.fas.gz.fai")):
