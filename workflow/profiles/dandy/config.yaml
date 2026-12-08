@@ -1,0 +1,27 @@
+# Full builds on a dandy sandbox node (dandycomp0Xfl: 88-96 CPUs, 0.75-1 TB RAM).
+# Jobs run directly on the node, like the local profile, but with the full
+# configuration (workflow/config/hpc.yaml: real shard limits, no subset).
+# Machine-specific paths (data_dir) come from workflow/config/local.yaml.
+#
+#   ssh dandycomp01fl            # or another sandbox node; check `htop` first
+#   tmux new -s catalogue
+#   snakemake --profile workflow/profiles/dandy
+executor: local
+cores: 32
+use-conda: true
+configfiles:
+  - workflow/config/hpc.yaml
+
+# Large build: keep independent jobs running when one fails, and redo
+# jobs that were interrupted.
+keep-going: true
+rerun-incomplete: true
+printshellcmds: true
+
+# At most 3 downloads from NCBI at the same time.
+resources:
+  - ncbi_connections=3
+
+rerun-triggers:
+  - mtime
+  - input

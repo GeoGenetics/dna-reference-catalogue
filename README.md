@@ -60,7 +60,8 @@ column -t -s $'\t' catalogue/dev/release/validation.tsv
 | `config.yaml` | Sources, filters, shard limits, test subset | yes |
 | `workflow/config/hpc.yaml` | Overrides for a full build (real shard limits, no subset) | yes |
 | `workflow/config/local.yaml` | Machine-specific settings, e.g. `data_dir` on the cluster. Read automatically if present. See `local.example.yaml` | **no** |
-| `workflow/profiles/local/` | How Snakemake runs on a workstation | yes |
+| `workflow/profiles/local/` | How Snakemake runs on a workstation (test subset) | yes |
+| `workflow/profiles/dandy/` | Full builds on a dandy sandbox node (includes `hpc.yaml`) | yes |
 
 Settings on the command line (`--config`, `--configfile`) override all of these.
 
@@ -122,7 +123,7 @@ tests/                    unit tests (pytest)
 ## Status
 
 - Built and validated end-to-end locally (macOS, Apple Silicon) on the test subset.
-- Full-scale builds on the HPC cluster are being set up; a cluster profile is not yet in the repository.
+- Full-scale builds on dandy (KU) are being set up: `workflow/profiles/dandy` is prepared but not yet tested.
 
 ## License
 
