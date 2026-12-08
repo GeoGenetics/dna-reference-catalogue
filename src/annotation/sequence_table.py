@@ -7,7 +7,10 @@ For every sequence in the source's shards:
     ("unknown" = no sequence report, e.g. a non-NCBI source)
   * whether it is an organelle, and how we know:
       ncbi   = labelled in NCBI's sequence report
-      header = only the FASTA header mentions it (not confirmed by NCBI)
+      header = no NCBI label for the sequence (molecule "unknown"), but the
+               FASTA header mentions it
+    NCBI's label always wins: a sequence NCBI places on a chromosome, plasmid
+    etc. is never made an organelle from its header text.
   * its full original header (shards keep only the ID)
 
 Outputs
@@ -41,6 +44,24 @@ def molecule_from_report(location_type):
     if value in PLASTIDS:
         return "plastid"
     return value                  # e.g. "plasmid": kept as NCBI says
+
+
+def classify_organelle(molecule, header):
+    """(organelle, evidence) of one sequence.
+
+    NCBI's molecule label is used whenever there is one. The header is only
+    searched when NCBI has no label (molecule "unknown"), e.g. sequences
+    missing from the report or sources without sequence reports.
+    """
+    if molecule in ("mitochondrion", "plastid"):
+        return molecule, "ncbi"
+    if molecule != "unknown":
+        return "", ""
+    if HEADER_MITO.search(header):
+        return "mitochondrion", "header"
+    if HEADER_PLASTID.search(header):
+        return "plastid", "header"
+    return "", ""
 
 
 def read_report(path):
@@ -107,14 +128,7 @@ def main():
         header = headers[seq_id]
         molecule, role = report.get(seq_id, ("unknown", ""))
 
-        if molecule in ("mitochondrion", "plastid"):
-            organelle, evidence = molecule, "ncbi"
-        elif HEADER_MITO.search(header):
-            organelle, evidence = "mitochondrion", "header"
-        elif HEADER_PLASTID.search(header):
-            organelle, evidence = "plastid", "header"
-        else:
-            organelle, evidence = "", ""
+        organelle, evidence = classify_organelle(molecule, header)
 
         g = genomes[genome]
         rows.append([seq_id, genome, p["shard"], p["length"], g["tax_id"],

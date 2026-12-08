@@ -1,0 +1,30 @@
+"""Organelle labelling in src/annotation/sequence_table.py (step 7)."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "annotation"))
+
+from sequence_table import classify_organelle  # noqa: E402
+
+
+def test_ncbi_label_is_used():
+    assert classify_organelle("mitochondrion", "chr MT") == ("mitochondrion", "ncbi")
+    assert classify_organelle("plastid", "anything") == ("plastid", "ncbi")
+
+
+def test_ncbi_nuclear_is_not_overridden_by_header():
+    header = "Homo sapiens chromosome 1 mitochondrial-like region"
+    assert classify_organelle("nuclear", header) == ("", "")
+
+
+def test_ncbi_plasmid_is_not_an_organelle():
+    header = "Some fungus mitochondrial plasmid pX, complete sequence"
+    assert classify_organelle("plasmid", header) == ("", "")
+
+
+def test_header_used_only_when_ncbi_has_no_label():
+    assert classify_organelle("unknown", "X mitochondrion, complete genome") == ("mitochondrion", "header")
+    assert classify_organelle("unknown", "Y chloroplast, complete genome") == ("plastid", "header")
+    assert classify_organelle("unknown", "Z apicoplast genome") == ("plastid", "header")
+    assert classify_organelle("unknown", "scaffold_12") == ("", "")
