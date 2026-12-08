@@ -128,6 +128,15 @@ rule finalize_genome:
         first_summary=lambda wc: step_file(wc.source, wc.genome, 1, ".summary.tsv"),
         min_sequences=lambda wc: SOURCES[wc.source]["genome_check"]["min_sequences"],
         min_bp=lambda wc: SOURCES[wc.source]["genome_check"]["min_bp"],
+        # This genome's temporary FASTA files (raw download, each filter step).
+        # Deleted here, as soon as the genome is final: Snakemake itself only
+        # removes temp() files after the plan_shards checkpoint, i.e. after ALL
+        # genomes are done, so in a full build they would pile up (terabytes).
+        cleanup=lambda wc: " ".join(
+            [f"{DATA}/{wc.source}/raw/{wc.genome}.fna.gz"]
+            + [step_file(wc.source, wc.genome, i, ".fna.gz")
+               for i in range(1, len(filter_steps(wc.source)) + 1)]
+        ),
     threads: 2
     conda:
         "../envs/seqtools.yaml"
@@ -147,6 +156,7 @@ rule finalize_genome:
             --first-step-summary {params.first_summary} \
             --min-sequences {params.min_sequences} --min-bp {params.min_bp} \
             --output {output.check}
+        rm -f {params.cleanup}
         """
 
 
