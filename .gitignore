@@ -21,3 +21,4 @@ workflow/config/local.yaml
 # One-off scripts
 scratch/
 
+*.log
