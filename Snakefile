@@ -12,16 +12,15 @@ if os.path.exists(LOCAL_CONFIG):
     configfile: LOCAL_CONFIG
 
 VERSION = str(config["catalogue"]["version"])
-BUILD = f"{config['catalogue']['output_dir']}/{VERSION}"
+# All files of one build live together:
+#   <data_dir>/builds/<version>/   metadata, taxonomy, logs, release reports,
+#                                  work/<source>/ (genomes, shards, ...)
+#   <data_dir>/releases/           published releases, read-only, for users
+DATA_ROOT = config["catalogue"]["data_dir"].rstrip("/")
+BUILD = f"{DATA_ROOT}/builds/{VERSION}"
 META = f"{BUILD}/metadata"
-
-# Large files. With data_dir set (cluster):
-#   <data_dir>/work/<version>/   genomes, filtered genomes, shards (pipeline only)
-#   <data_dir>/releases/         published releases, read-only, for users
-# Without (local): <output_dir>/<version>/data/ and <output_dir>/releases/
-DATA_ROOT = config["catalogue"].get("data_dir", "").rstrip("/")
-DATA = f"{DATA_ROOT}/work/{VERSION}" if DATA_ROOT else f"{BUILD}/data"
-RELEASES = f"{DATA_ROOT}/releases" if DATA_ROOT else f"{config['catalogue']['output_dir']}/releases"
+DATA = f"{BUILD}/work"
+RELEASES = f"{DATA_ROOT}/releases"
 
 SOURCES = config["sources"]
 NCBI_GENOME_SOURCES = [

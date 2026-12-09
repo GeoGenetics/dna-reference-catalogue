@@ -1,6 +1,6 @@
 # STEP 8 - release summary and release-wide validation (step 9: publish).
 #
-# Written to <output_dir>/<version>/release/:
+# Written to <data_dir>/builds/<version>/release/:
 #   config.used.yaml     the exact settings this release was built with
 #   versions.tsv         pipeline commit, snapshot dates, tool versions
 #   summary.tsv          key numbers of every source, step by step

@@ -109,7 +109,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", required=True)
-    parser.add_argument("--build", required=True, help="<output_dir>/<version>")
+    parser.add_argument("--build", required=True, help="<data_dir>/builds/<version>")
     parser.add_argument("--data-dir", required=True, help="where the build's shards are")
     parser.add_argument("--taxdump", required=True)
     parser.add_argument("--sources", required=True, help="comma-separated name:type")

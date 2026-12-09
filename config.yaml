@@ -4,14 +4,13 @@ catalogue:
   # (e.g. "2027-06"): the NCBI snapshot dates are recorded separately in
   # release/versions.tsv.
   version: dev
-  # Metadata, taxonomy, logs and release reports: <output_dir>/<version>/
-  output_dir: catalogue
-  # Root for the large files, set per machine in workflow/config/local.yaml
-  # (not in Git):
-  #   <data_dir>/work/<version>/   genomes and shards while building
-  #   <data_dir>/releases/         published releases for users (step 9)
-  # Empty = <output_dir>/<version>/data/ and <output_dir>/releases/
-  data_dir: ""
+  # Root folder for everything the pipeline writes:
+  #   <data_dir>/builds/<version>/   metadata, taxonomy, logs, release reports,
+  #                                  and work/<source>/ (genomes, shards, ...)
+  #   <data_dir>/releases/           published releases for users (step 9)
+  # "catalogue" = inside the repo folder (gitignored), for local tests.
+  # On the cluster, set it in workflow/config/local.yaml (not in Git).
+  data_dir: catalogue
 
 # Shards: the unit of computation on the cluster. Built separately per
 # source, from individual sequences assigned at random (fixed seed).
