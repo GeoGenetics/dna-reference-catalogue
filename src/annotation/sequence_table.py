@@ -37,8 +37,9 @@ HEADER_PLASTID = re.compile(r"chloroplast|plastid|apicoplast", re.IGNORECASE)
 
 def molecule_from_report(location_type):
     value = location_type.lower()
-    if value == "chromosome":
-        return "nuclear"          # includes unplaced and unlocalized scaffolds
+    if value in ("chromosome", "linkage group"):
+        return "nuclear"          # incl. unplaced/unlocalized scaffolds; a linkage
+                                  # group is a chromosome found by genetic mapping
     if value in ("mitochondrion", "kinetoplast"):
         return "mitochondrion"
     if value in PLASTIDS:
@@ -105,6 +106,12 @@ def main():
     with open(args.selected) as handle:
         genomes = {r["accession"]: r for r in csv.DictReader(handle, delimiter="\t")}
 
+    # NCBI reports are fetched in batches: <report-dir>/batch_<n>/<accession>.jsonl.gz
+    report_files = {}
+    if args.report_dir:
+        for path in Path(args.report_dir).glob("**/*.jsonl.gz"):
+            report_files[path.name[:-len(".jsonl.gz")]] = path
+
     with gzip.open(args.plan, "rt") as handle:
         plan = list(csv.DictReader(handle, delimiter="\t"))
     plan.sort(key=lambda r: (r["genome"], r["sequence_id"]))
@@ -119,8 +126,9 @@ def main():
         if genome != current:  # load this genome's report and headers once
             current = genome
             headers = read_headers(Path(args.genome_dir) / f"{genome}.headers.tsv.gz")
-            report_path = Path(args.report_dir) / f"{genome}.jsonl.gz" if args.report_dir else None
-            report = read_report(report_path) if report_path else {}
+            report = read_report(report_files[genome]) if genome in report_files else {}
+            if args.report_dir and genome not in report_files:
+                counts["genomes_without_ncbi_report"] += 1
 
         seq_id = p["sequence_id"]
         if seq_id not in headers:

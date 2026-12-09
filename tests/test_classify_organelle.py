@@ -28,3 +28,12 @@ def test_header_used_only_when_ncbi_has_no_label():
     assert classify_organelle("unknown", "Y chloroplast, complete genome") == ("plastid", "header")
     assert classify_organelle("unknown", "Z apicoplast genome") == ("plastid", "header")
     assert classify_organelle("unknown", "scaffold_12") == ("", "")
+
+
+def test_molecule_from_report():
+    from sequence_table import molecule_from_report
+    assert molecule_from_report("Chromosome") == "nuclear"
+    assert molecule_from_report("Linkage Group") == "nuclear"   # chromosome from genetic mapping
+    assert molecule_from_report("Mitochondrion") == "mitochondrion"
+    assert molecule_from_report("Chloroplast") == "plastid"
+    assert molecule_from_report("Plasmid") == "plasmid"

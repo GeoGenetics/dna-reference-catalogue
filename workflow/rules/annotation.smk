@@ -23,7 +23,7 @@ def annotation_inputs(wildcards):
     source = wildcards.source
     files = [f"{DATA}/{source}/genomes/{g}.headers.tsv.gz" for g in pass_genomes(source)]
     if SOURCES[source]["type"] == "ncbi_genomes":
-        files += [f"{DATA}/{source}/sequence_reports/{g}.jsonl.gz" for g in pass_genomes(source)]
+        files += [f"{DATA}/{source}/sequence_reports/batch_{b}" for b in report_batches(source)]
     return files
 
 

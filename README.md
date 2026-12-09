@@ -28,7 +28,7 @@ The build fails if any validation check fails. The checks cover unique sequence 
 
 ### Organelles and other molecules
 
-Every sequence keeps its genome's taxID. Its molecule type is taken from NCBI's sequence report (`nuclear`, `mitochondrion`, `plastid`, or NCBI's own value such as `plasmid`). A sequence is labelled as an organelle from its FASTA header only when NCBI has no label for it. Organelle sequences stay in the shards and are also listed in `metadata/<source>.organelles.tsv`.
+Every sequence keeps its genome's taxID. Its molecule type is taken from NCBI's sequence report (`nuclear` (including linkage groups), `mitochondrion`, `plastid`, or NCBI's own value such as `plasmid`). The reports are fetched in batches of genomes, one NCBI request per batch (`sequence_report_batch_size`, default 200); genomes NCBI returns no report for are listed in each batch's `missing.txt` and counted in `sequences.log.tsv`. A sequence is labelled as an organelle from its FASTA header only when NCBI has no label for it. Organelle sequences stay in the shards and are also listed in `metadata/<source>.organelles.tsv`.
 
 ## Quick start (local test)
 

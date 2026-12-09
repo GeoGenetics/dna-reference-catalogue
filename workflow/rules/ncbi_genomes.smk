@@ -142,23 +142,38 @@ rule download_genome:
 
         
 
-rule sequence_report:
-    """NCBI's sequence report of one genome: molecule type of every sequence (metadata only)."""
+def report_batches(source):
+    """Batch numbers for the sequence reports of one source (1, 2, ...)."""
+    size = SOURCES[source].get("sequence_report_batch_size", 200)
+    n = len(selected_accessions(source))
+    return list(range(1, (n + size - 1) // size + 1))
+
+
+rule sequence_reports_batch:
+    """NCBI's sequence reports for one batch of genomes, in ONE request (metadata only).
+
+    Split into one file per genome. Batches run as soon as the genomes are
+    selected, alongside the downloads.
+    """
+    input:
+        f"{META}/{{source}}.selected.tsv",
     output:
-        f"{DATA}/{{source}}/sequence_reports/{{accession}}.jsonl.gz",
+        directory(f"{DATA}/{{source}}/sequence_reports/batch_{{batch}}"),
     wildcard_constraints:
         source="|".join(NCBI_GENOME_SOURCES),
-        accession=r"GC[AF]_\d+\.\d+",
+        batch=r"\d+",
+    params:
+        size=lambda wc: SOURCES[wc.source].get("sequence_report_batch_size", 200),
     conda:
         "../envs/datasets.yaml"
     resources:
         ncbi_connections=1,
     retries: 3
     log:
-        f"{BUILD}/logs/{{source}}/sequence_report/{{accession}}.log",
+        f"{BUILD}/logs/{{source}}/sequence_reports/batch_{{batch}}.log",
     shell:
         """
-        datasets summary genome accession {wildcards.accession} \
-            ${{NCBI_API_KEY:+--api-key "$NCBI_API_KEY"}} \
-            --report sequence --as-json-lines 2> {log} | gzip > {output}
+        python3 src/sequence_reports.py --selected {input} \
+            --batch {wildcards.batch} --batch-size {params.size} \
+            --outdir {output} > {log} 2>&1
         """
