@@ -27,6 +27,9 @@ rule metadata_raw:
         version=lambda wc: SOURCES[wc.source]["assembly_version"],
     conda:
         "../envs/datasets.yaml"
+    # Large sources (bacteria: millions of assemblies) stream for a long time;
+    # a dropped connection fails the job, so try again.
+    retries: 2
     log:
         f"{BUILD}/logs/{{source}}.metadata_raw.log",
     shell:

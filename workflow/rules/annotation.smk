@@ -57,11 +57,15 @@ rule sequence_table:
     params:
         reports=lambda wc: (f"--report-dir {DATA}/{wc.source}/sequence_reports"
                             if SOURCES[wc.source]["type"] == "ncbi_genomes" else ""),
+        # Prokaryotes have no nucleus: their chromosomes are "chromosome".
+        chromosome=lambda wc: ("chromosome" if SOURCES[wc.source].get("taxon", "").lower()
+                               in ("bacteria", "archaea") else "nuclear"),
     shell:
         """
         python3 src/annotation/sequence_table.py \
             --plan {input.plan} --selected {input.selected} \
             --genome-dir {DATA}/{wildcards.source}/genomes {params.reports} \
+            --chromosome-label {params.chromosome} \
             --sequences {output.sequences} --acc2taxid {output.acc2taxid} \
             --organelles {output.organelles} --log {output.log}
         """

@@ -9,14 +9,14 @@ Each release gives users four things:
 3. **taxdump**: the exact NCBI taxonomy snapshot those taxIDs refer to
 4. **Tables to look things up**: every genome with its taxID, lineage and NCBI statistics; every assembly NCBI offered, with why it is in the catalogue or not; and every sequence (see [Finding a genome](#finding-a-genome))
 
-The first source is eukaryotic whole-genome assemblies from NCBI (RefSeq and GenBank). The pipeline is built so that further sources, including non-NCBI ones, can be added as new source types.
+Sources so far are whole-genome assemblies from NCBI (RefSeq and GenBank) of eukaryotes (`wgs_eukaryota`), bacteria (`wgs_bacteria`) and archaea (`wgs_archaea`), each with its own metadata filters: the v3 filters for eukaryotes, NCBI's CheckM completeness and contamination for prokaryotes. Each source becomes a separate sub-catalogue with its own shards; all share one NCBI taxonomy. Further sources, including non-NCBI ones, are added as new source types.
 
 ## Pipeline
 
 | Step | What happens | Main outputs (`<data_dir>/builds/<version>/`) |
 |---|---|---|
 | 1. Metadata | Download assembly metadata from NCBI Datasets (no sequences) | `metadata/<source>.metadata_raw.jsonl.gz` |
-| 2. Metadata filters | Filter assemblies **before download** (status, notes, hybrids, N50, coverage, contigs, gaps) | `metadata/<source>.metadata_filters.*` |
+| 2. Metadata filters | Filter assemblies **before download**: eukaryotes as in v3 (status, notes, hybrids, N50, coverage, contigs, gaps); prokaryotes on NCBI's CheckM completeness and contamination | `metadata/<source>.metadata_filters.*` |
 | 3. Best per species | Keep one assembly per species, preferring RefSeq | `metadata/<source>.best_per_species.tsv`, `species_lost.tsv` |
 | 4. Selection | Final genome list (optionally a small random subset for testing) | `metadata/<source>.selected.tsv` |
 | 5. Sequence filters | Download genomes, then apply a configurable chain of filters (remove gaps, minimum length) and report every change | `metadata/<source>.sequence_filters.*` |
@@ -29,7 +29,7 @@ The build fails if any validation check fails. The checks cover unique sequence 
 
 ### Organelles and other molecules
 
-Every sequence keeps its genome's taxID. Its molecule type is taken from NCBI's sequence report (`nuclear` (including linkage groups), `mitochondrion`, `plastid`, or NCBI's own value such as `plasmid`). The reports are fetched in batches of genomes, one NCBI request per batch (`sequence_report_batch_size`, default 200); genomes NCBI returns no report for are listed in each batch's `missing.txt` and counted in `sequences.log.tsv`. A sequence is labelled as an organelle from its FASTA header only when NCBI has no label for it. Organelle sequences stay in the shards and are also listed in `metadata/<source>.organelles.tsv`.
+Every sequence keeps its genome's taxID. Its molecule type is taken from NCBI's sequence report (`nuclear` for eukaryotes, including linkage groups; `chromosome` for prokaryotes; `mitochondrion`, `plastid`, or NCBI's own value such as `plasmid`). The reports are fetched in batches of genomes, one NCBI request per batch (`sequence_report_batch_size`, default 200); genomes NCBI returns no report for are listed in each batch's `missing.txt` and counted in `sequences.log.tsv`. A sequence is labelled as an organelle from its FASTA header only when NCBI has no label for it. Organelle sequences stay in the shards and are also listed in `metadata/<source>.organelles.tsv`.
 
 ## Quick start (local test)
 

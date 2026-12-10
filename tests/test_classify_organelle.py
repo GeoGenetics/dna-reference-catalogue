@@ -37,3 +37,6 @@ def test_molecule_from_report():
     assert molecule_from_report("Mitochondrion") == "mitochondrion"
     assert molecule_from_report("Chloroplast") == "plastid"
     assert molecule_from_report("Plasmid") == "plasmid"
+    # Prokaryotes: chromosomes are not "nuclear"
+    assert molecule_from_report("Chromosome", "chromosome") == "chromosome"
+    assert molecule_from_report("Plasmid", "chromosome") == "plasmid"

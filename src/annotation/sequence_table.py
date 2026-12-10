@@ -3,8 +3,9 @@
 For every sequence in the source's shards:
   * its genome, shard, length, taxID and species taxID
   * its molecule: where NCBI's sequence report places it
-      nuclear | mitochondrion | plastid | other NCBI value | unknown
-    ("unknown" = no sequence report, e.g. a non-NCBI source)
+      nuclear | chromosome | mitochondrion | plastid | other NCBI value | unknown
+    ("nuclear" for eukaryotes, "chromosome" for prokaryotes, which have no
+    nucleus; "unknown" = no sequence report, e.g. a non-NCBI source)
   * whether it is an organelle, and how we know:
       ncbi   = labelled in NCBI's sequence report
       header = no NCBI label for the sequence (molecule "unknown"), but the
@@ -35,10 +36,10 @@ HEADER_MITO = re.compile(r"mitochondri", re.IGNORECASE)
 HEADER_PLASTID = re.compile(r"chloroplast|plastid|apicoplast", re.IGNORECASE)
 
 
-def molecule_from_report(location_type):
+def molecule_from_report(location_type, chromosome_label="nuclear"):
     value = location_type.lower()
     if value in ("chromosome", "linkage group"):
-        return "nuclear"          # incl. unplaced/unlocalized scaffolds; a linkage
+        return chromosome_label   # incl. unplaced/unlocalized scaffolds; a linkage
                                   # group is a chromosome found by genetic mapping
     if value in ("mitochondrion", "kinetoplast"):
         return "mitochondrion"
@@ -65,7 +66,7 @@ def classify_organelle(molecule, header):
     return "", ""
 
 
-def read_report(path):
+def read_report(path, chromosome_label="nuclear"):
     """sequence accession -> (molecule, role), from an NCBI sequence report."""
     info = {}
     with gzip.open(path, "rt") as handle:
@@ -73,7 +74,8 @@ def read_report(path):
             if not line.strip():
                 continue
             r = json.loads(line)
-            value = (molecule_from_report(r.get("assigned_molecule_location_type", "")),
+            value = (molecule_from_report(r.get("assigned_molecule_location_type", ""),
+                                          chromosome_label),
                      r.get("role", ""))
             for key in ("genbank_accession", "refseq_accession"):
                 if r.get(key):
@@ -97,6 +99,9 @@ def main():
     parser.add_argument("--selected", required=True, help="genomes of the source (TSV)")
     parser.add_argument("--genome-dir", required=True, help="data/<source>/genomes")
     parser.add_argument("--report-dir", default="", help="NCBI sequence reports, if any")
+    parser.add_argument("--chromosome-label", default="nuclear",
+                        help='molecule label for chromosomes: "nuclear" (eukaryotes) '
+                             'or "chromosome" (prokaryotes)')
     parser.add_argument("--sequences", required=True)
     parser.add_argument("--acc2taxid", required=True)
     parser.add_argument("--organelles", required=True)
@@ -126,7 +131,8 @@ def main():
         if genome != current:  # load this genome's report and headers once
             current = genome
             headers = read_headers(Path(args.genome_dir) / f"{genome}.headers.tsv.gz")
-            report = read_report(report_files[genome]) if genome in report_files else {}
+            report = (read_report(report_files[genome], args.chromosome_label)
+                      if genome in report_files else {})
             if args.report_dir and genome not in report_files:
                 counts["genomes_without_ncbi_report"] += 1
 

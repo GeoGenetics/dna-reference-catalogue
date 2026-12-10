@@ -1,8 +1,27 @@
 """STAGE 1 - metadata filters for NCBI Datasets assembly metadata (before download).
 
-Re-implements the jq filter for Eukaryota WGS from the GeoGenetics v3
-reference catalogue (run.sh). Filters are applied in a fixed order, and
-each assembly is reported with the FIRST filter it failed.
+Each filter is used only if its setting is in the source's
+`metadata_filters` (config.yaml), so every source picks its own:
+eukaryota re-implement the jq filter of the GeoGenetics v3 catalogue
+(run.sh); bacteria and archaea use NCBI's CheckM estimates instead.
+Filters run in a fixed order, and each assembly is reported with the FIRST
+filter it failed.
+
+  setting                   keeps an assembly if               missing value
+  assembly_status           assembly_status equals it          fails
+  exclude_genome_notes      it has none of these genome notes  passes
+  exclude_hybrids           organism name has no " x "         passes
+  exclude_biosample_owners  BioSample owner not in the list    passes
+  min_contig_n50            contig N50 >= value                passes
+  min_genome_coverage       sequencing coverage >= value       passes
+  max_number_of_contigs     number of contigs <= value         passes
+  max_gap_ratio             total / ungapped length < value    fails
+  min_checkm_completeness   CheckM completeness >= value (%)   fails
+  max_checkm_contamination  CheckM contamination <= value (%)  fails
+
+CheckM is NCBI's estimate of how complete a prokaryote genome is and how
+contaminated (genes from other organisms); an assembly without a CheckM
+estimate fails, since its quality is unknown.
 
 Outputs
   --output   JSON-lines of assemblies that passed every filter
@@ -23,7 +42,7 @@ def to_number(value):
 
 
 def build_filters(cfg):
-    """Return the filters, in order, as (name, test) pairs.
+    """Return the configured filters, in order, as (name, test) pairs.
 
     Each test takes one assembly record and returns True to KEEP it.
     """
@@ -63,16 +82,31 @@ def build_filters(cfg):
             return False  # cannot judge the gaps -> exclude
         return total / ungapped < cfg["max_gap_ratio"]
 
-    return [
-        ("assembly_status", assembly_status),
-        ("genome_notes", genome_notes),
-        ("hybrid_species", hybrid_species),
-        ("biosample_owner", biosample_owner),
-        ("contig_n50", contig_n50),
-        ("genome_coverage", genome_coverage),
-        ("number_of_contigs", number_of_contigs),
-        ("gap_ratio", gap_ratio),
+    def checkm_completeness(r):
+        value = to_number((r.get("checkm_info") or {}).get("completeness"))
+        return value is not None and value >= cfg["min_checkm_completeness"]
+
+    def checkm_contamination(r):
+        value = to_number((r.get("checkm_info") or {}).get("contamination"))
+        return value is not None and value <= cfg["max_checkm_contamination"]
+
+    # (setting in config.yaml, filter name in the reports, test)
+    available = [
+        ("assembly_status", "assembly_status", assembly_status),
+        ("exclude_genome_notes", "genome_notes", genome_notes),
+        ("exclude_hybrids", "hybrid_species", hybrid_species),
+        ("exclude_biosample_owners", "biosample_owner", biosample_owner),
+        ("min_contig_n50", "contig_n50", contig_n50),
+        ("min_genome_coverage", "genome_coverage", genome_coverage),
+        ("max_number_of_contigs", "number_of_contigs", number_of_contigs),
+        ("max_gap_ratio", "gap_ratio", gap_ratio),
+        ("min_checkm_completeness", "checkm_completeness", checkm_completeness),
+        ("max_checkm_contamination", "checkm_contamination", checkm_contamination),
     ]
+    unknown = set(cfg) - {setting for setting, _, _ in available}
+    if unknown:
+        raise SystemExit(f"unknown metadata filter setting(s): {', '.join(sorted(unknown))}")
+    return [(name, test) for setting, name, test in available if setting in cfg]
 
 
 def main():

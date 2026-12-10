@@ -45,7 +45,8 @@ sources:
     sequence_report_batch_size: 200
     # STAGE 1 - metadata filters: applied to the source's metadata BEFORE
     # download, to decide which genomes are downloaded.
-    # For ncbi_genomes sources: same as the jq filter in v3 run.sh.
+    # Each source lists the filters it uses (src/metadata_filters/ncbi.py).
+    # Eukaryota: the same as the jq filter in v3 run.sh.
     metadata_filters:
       assembly_status: current
       exclude_genome_notes:
@@ -70,6 +71,60 @@ sources:
       - filter: min_length
         min_length: 1000
     # Final stage-2 check: a genome with less than this left is rejected.
+    genome_check:
+      min_sequences: 1
+      min_bp: 1
+
+  # Prokaryotes: NCBI genome assemblies like eukaryota, with their own
+  # metadata filters. Quality comes from NCBI's CheckM estimates (MIMAG
+  # "high-quality" thresholds: >= 90% complete, <= 5% contamination); the
+  # eukaryote N50/coverage/contig thresholds do not suit prokaryotes.
+  wgs_bacteria:
+    type: ncbi_genomes
+    taxon: bacteria
+    exclude_atypical: true
+    assembly_version: latest
+    sequence_report_batch_size: 1000   # small genomes: more per request
+    metadata_filters:
+      assembly_status: current
+      exclude_genome_notes:
+        - genus undefined
+        - superseded by newer assembly for species
+      max_gap_ratio: 1.1
+      min_checkm_completeness: 90      # missing value fails
+      max_checkm_contamination: 5      # missing value fails
+    select_best:
+      rank: species
+      prefer_refseq: true
+    sequence_filters:
+      - filter: remove_gaps
+      - filter: min_length
+        min_length: 1000
+    genome_check:
+      min_sequences: 1
+      min_bp: 1
+
+  wgs_archaea:
+    type: ncbi_genomes
+    taxon: archaea
+    exclude_atypical: true
+    assembly_version: latest
+    sequence_report_batch_size: 1000
+    metadata_filters:
+      assembly_status: current
+      exclude_genome_notes:
+        - genus undefined
+        - superseded by newer assembly for species
+      max_gap_ratio: 1.1
+      min_checkm_completeness: 90
+      max_checkm_contamination: 5
+    select_best:
+      rank: species
+      prefer_refseq: true
+    sequence_filters:
+      - filter: remove_gaps
+      - filter: min_length
+        min_length: 1000
     genome_check:
       min_sequences: 1
       min_bp: 1
