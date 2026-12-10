@@ -45,7 +45,7 @@ def main():
 
     written_bytes = written_seqs = 0
     with open(args.output, "wb") as out, tempfile.TemporaryDirectory() as tmp:
-        bgzip = subprocess.Popen(["bgzip", "--threads", str(args.threads), "-c"],
+        bgzip = subprocess.Popen(["bgzip", "--threads", str(args.threads), "--compress-level", "1", "-c"],
                                  stdin=subprocess.PIPE, stdout=out)
         for genome in sorted(by_genome):
             regions = Path(tmp) / "regions.txt"

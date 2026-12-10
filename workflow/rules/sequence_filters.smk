@@ -142,7 +142,7 @@ rule finalize_genome:
         "../envs/seqtools.yaml"
     shell:
         """
-        seqkit seq --line-width 60 {input.fasta} | bgzip --threads {threads} > {output.fasta}
+        seqkit seq --line-width 60 {input.fasta} | bgzip --compress-level 1 --threads {threads} > {output.fasta}
         if [ "$(seqkit fx2tab -n {output.fasta} | wc -l)" -gt 0 ]; then
             samtools faidx {output.fasta}
         else
