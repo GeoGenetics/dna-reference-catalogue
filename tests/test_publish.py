@@ -60,12 +60,19 @@ def test_publishes_complete_read_only_release(tmp_path):
     releases = tmp_path / "store" / "releases"
     release = releases / "2027-06"
     assert (releases / "latest").resolve() == release.resolve()
-    assert sorted(p.name for p in (release / "shards" / "src1").iterdir()) == sorted(
+    source = release / "src1"
+    assert sorted(p.name for p in (source / "shards").iterdir()) == sorted(
         f"src1.{n}{s}" for n in (1, 2) for s in (".fas.gz", ".fas.gz.fai", ".fas.gz.gzi", ".stats.tsv"))
-    assert (release / "taxonomy" / "acc2taxid" / "src1.acc2taxid.gz").exists()
-    assert (release / "taxonomy" / "taxdump" / "TAXDUMP_DATE").exists()
-    assert sorted(p.name for p in (release / "tables").iterdir()) == [
-        "src1.assemblies.tsv.gz", "src1.genomes.tsv", "src1.sequences.tsv.gz"]
+    assert sorted(p.name for p in source.iterdir()) == [
+        "acc2taxid.gz", "assemblies.tsv.gz", "genomes.tsv", "reference.yaml",
+        "sequences.tsv.gz", "shards"]
+    assert (release / "taxonomy" / "nodes.dmp").exists()
+    assert (release / "taxonomy" / "TAXDUMP_DATE").exists()
+
+    reference = (source / "reference.yaml").read_text()
+    assert "n_shards: 2\n" in reference
+    assert f"path: {release.resolve()}/src1/shards/src1.{{n_shard}}.fas.gz" in reference
+    assert f"nodes: {release.resolve()}/taxonomy/nodes.dmp" in reference
     assert "2027-06-01" in (release / "README.md").read_text()
 
     manifest = (release / "MANIFEST.sha256").read_text().splitlines()

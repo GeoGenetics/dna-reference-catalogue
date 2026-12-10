@@ -3,5 +3,6 @@
 catalogue:
   # Where everything the pipeline writes goes:
   #   <data_dir>/builds/<version>/   metadata, taxonomy, logs, reports, genomes, shards
+  #   <data_dir>/cache/              raw downloads, reused by later builds
   #   <data_dir>/releases/           published releases for users
   data_dir: /path/to/large/storage/dna-reference-catalogue

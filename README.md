@@ -78,11 +78,14 @@ Settings on the command line (`--config`, `--configfile`) override all of these.
 │   ├── taxonomy/ncbi/     taxdump and <source>.acc2taxid.gz
 │   ├── logs/
 │   ├── release/           summary, versions, validation, config.used.yaml
-│   └── work/<source>/     raw downloads, filtered genomes, shards
+│   └── work/<source>/     filtered genomes, shards
+├── cache/ncbi_genomes/    raw NCBI downloads, shared by all builds
 └── releases/
     ├── <version>/         published release, read-only
     └── latest -> <version>
 ```
+
+NCBI genomes are downloaded once into `cache/` and reused by every later build: an assembly `accession.version` never changes at NCBI (an update gets a new version), so a genome already in the cache is not downloaded again. A new release therefore downloads only genomes that are new or updated since the last one. The metadata and sequence reports are fetched fresh for every build. Genomes no build uses any more can be deleted from the cache at any time; they are simply downloaded again if needed.
 
 ## Releases
 
@@ -101,13 +104,17 @@ A release contains:
 ```
 <releases>/<version>/
 ├── README.md                     version, snapshot dates, pipeline commit, per-source numbers
-├── shards/<source>/              *.fas.gz, .fai, .gzi
-├── taxonomy/acc2taxid/<source>.acc2taxid.gz
-├── taxonomy/taxdump/             nodes.dmp, names.dmp, merged.dmp, delnodes.dmp, TAXDUMP_DATE
-├── tables/                       <source>.genomes.tsv, .assemblies.tsv.gz, .sequences.tsv.gz
+├── taxonomy/                     nodes.dmp, names.dmp, merged.dmp, delnodes.dmp, TAXDUMP_DATE
+├── <source>/                     one self-contained sub-catalogue per source
+│   ├── shards/                   <source>.<n>.fas.gz, .fai, .gzi
+│   ├── acc2taxid.gz
+│   ├── genomes.tsv  assemblies.tsv.gz  sequences.tsv.gz
+│   └── reference.yaml            entry for the classifier config (shards, acc2taxid, taxonomy)
 ├── versions.tsv  summary.tsv  validation.tsv  config.used.yaml
 └── MANIFEST.sha256               check with: sha256sum -c MANIFEST.sha256
 ```
+
+Each source is a sub-catalogue: align against one source, several, or all of them. All sources share one NCBI taxonomy, so any combination gives consistent taxonomic assignments.
 
 Always use the taxdump shipped with a release together with its acc2taxid files, because NCBI merges and deletes taxIDs between taxonomy versions.
 
@@ -115,8 +122,8 @@ Always use the taxdump shipped with a release together with its acc2taxid files,
 
 Two tables per NCBI source, with the same columns:
 
-- `tables/<source>.genomes.tsv`: the genomes **in the catalogue**, one per species
-- `tables/<source>.assemblies.tsv.gz`: **every** assembly NCBI offered for the source
+- `<source>/genomes.tsv`: the genomes **in the catalogue**, one per species
+- `<source>/assemblies.tsv.gz`: **every** assembly NCBI offered for the source
 
 Each row has the accession, organism, taxID, the species and its lineage (genus up to domain), the NCBI assembly details reported in v3 (BioProject, BioSample and its owner, assembly level, contig/scaffold N50 and L50, contigs, scaffolds, gaps, GC, coverage, organelles, total and ungapped length), and:
 
@@ -133,13 +140,13 @@ Rows are sorted by species, so a species' catalogue genome comes first, followed
 
 ```bash
 # Is a species in the catalogue, and with which genome and taxID?
-grep -i "ursus arctos" tables/wgs_eukaryota.genomes.tsv | cut -f1,5,8,9,10
+grep -i "ursus arctos" wgs_eukaryota/genomes.tsv | cut -f1,5,8,9,10
 
 # Why is an assembly not in the catalogue?
-zgrep GCA_000000000.1 tables/wgs_eukaryota.assemblies.tsv.gz | cut -f1-4
+zgrep GCA_000000000.1 wgs_eukaryota/assemblies.tsv.gz | cut -f1-4
 
 # Which genome and shard does a sequence come from?
-zgrep -w NC_012920.1 tables/wgs_eukaryota.sequences.tsv.gz
+zgrep -w NC_012920.1 wgs_eukaryota/sequences.tsv.gz
 ```
 
 The tables open directly in R (`readr::read_tsv`) or a spreadsheet.

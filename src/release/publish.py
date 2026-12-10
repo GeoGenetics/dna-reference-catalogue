@@ -1,14 +1,19 @@
 """Publish a validated build as a read-only release for users (step 9).
 
-What users get, in <releases>/<version>/:
-  README.md                    what the release is and how it was built
-  shards/<source>/             bgzipped FASTA shards + .fai/.gzi indexes
-  taxonomy/acc2taxid/          <source>.acc2taxid.gz, one per source
-  taxonomy/taxdump/            the NCBI taxonomy snapshot the taxIDs refer to
-  tables/                      <source>.genomes.tsv (genomes in the catalogue),
-                               <source>.assemblies.tsv.gz (every assembly, in or
-                               out, and why), <source>.sequences.tsv.gz (every
-                               sequence: genome, shard, taxID, organelle)
+What users get, in <releases>/<version>/: one self-contained folder per
+source (a sub-catalogue that can be used alone or with any others), and one
+taxonomy shared by all of them.
+
+  README.md                    what the release is, its sources, how to use them
+  taxonomy/                    the NCBI taxdump all taxIDs refer to
+                               (nodes.dmp, names.dmp, merged.dmp, delnodes.dmp)
+  <source>/
+    shards/                    bgzipped FASTA shards + .fai/.gzi indexes
+    acc2taxid.gz               sequence -> taxID
+    sequences.tsv.gz           every sequence: genome, shard, taxID, organelle
+    genomes.tsv                genomes in the catalogue (NCBI genome sources)
+    assemblies.tsv.gz          every assembly offered, in or out, and why
+    reference.yaml             ready-to-paste entry for the classifier config
   versions.tsv, summary.tsv, validation.tsv, config.used.yaml
   MANIFEST.sha256              checksum of every file above
 
@@ -38,6 +43,7 @@ TAXDUMP_FILES = ["nodes.dmp", "names.dmp", "merged.dmp", "delnodes.dmp", "TAXDUM
 REPORTS = ["versions.tsv", "summary.tsv", "validation.tsv", "config.used.yaml"]
 # Per-source tables for users; "required" ones exist for every source type.
 TABLES = [("sequences.tsv.gz", True), ("genomes.tsv", False), ("assemblies.tsv.gz", False)]
+SHARD_SUFFIX = ".fas.gz"
 
 
 def fail(message):
@@ -74,6 +80,23 @@ def make_read_only(root):
                  | stat.S_IROTH | stat.S_IXOTH)
 
 
+def reference_yaml(name, n_shards, target):
+    """Entry for one source in the classifier (aeDNA / ngs-taxon) config."""
+    source = target / name
+    return (
+        f"# {name}: entry for the classifier config (aeDNA / ngs-taxon).\n"
+        "# Check the key names against your workflow's config. Paths point into\n"
+        "# this release; all sources share the same taxonomy.\n"
+        f"{name}:\n"
+        f"  n_shards: {n_shards}\n"
+        f"  path: {source / 'shards' / (name + '.{n_shard}' + SHARD_SUFFIX)}\n"
+        f"  acc2taxid: {source / 'acc2taxid.gz'}\n"
+        "  taxonomy:\n"
+        f"    nodes: {target / 'taxonomy' / 'nodes.dmp'}\n"
+        f"    names: {target / 'taxonomy' / 'names.dmp'}\n"
+    )
+
+
 def readme(version, sources, versions, summary, published):
     values = {r["item"]: r["value"] for r in versions}
     metrics = {(r["source"], r["metric"]): r["value"] for r in summary}
@@ -84,25 +107,10 @@ def readme(version, sources, versions, summary, published):
         f"Pipeline commit: {values.get('pipeline_commit', 'unknown')}",
         f"NCBI taxonomy snapshot (taxdump): {values.get('taxonomy_date', 'unknown')}",
         "",
-        "## Contents",
-        "",
-        "- `shards/<source>/` — bgzipped FASTA shards with `.fai`/`.gzi` indexes",
-        "- `taxonomy/acc2taxid/<source>.acc2taxid.gz` — sequence accession -> taxID, one file per source",
-        "- `taxonomy/taxdump/` — the NCBI taxonomy (nodes, names, merged, delnodes) the taxIDs refer to",
-        "- `tables/<source>.genomes.tsv` — the genomes in the catalogue: accession, organism, taxID,",
-        "  lineage, NCBI assembly statistics, and their sequences, organelles and shards here",
-        "- `tables/<source>.assemblies.tsv.gz` — every assembly NCBI offered, same columns, with",
-        "  `status` (in the catalogue, or why not) and the genome that represents its species",
-        "- `tables/<source>.sequences.tsv.gz` — every sequence: genome, shard, length, taxID, organelle",
-        "- `versions.tsv` — snapshot dates, pipeline commit and tool versions",
-        "- `summary.tsv`, `validation.tsv`, `config.used.yaml` — build numbers, checks and exact settings",
-        "- `MANIFEST.sha256` — checksums; verify with `sha256sum -c MANIFEST.sha256`",
-        "",
-        "Use the taxdump in this folder together with the acc2taxid files: taxIDs are",
-        "merged and deleted between NCBI taxonomy versions, so a different taxdump",
-        "can give wrong or missing assignments.",
-        "",
         "## Sources",
+        "",
+        "Each source is a sub-catalogue in its own folder. Align against one source,",
+        "several, or all of them: they share one taxonomy, so any combination works.",
         "",
         "| source | type | metadata snapshot | shards | sequences | taxIDs |",
         "|---|---|---|---|---|---|",
@@ -113,6 +121,28 @@ def readme(version, sources, versions, summary, published):
             f"| {metrics.get((name, 'shards'), '?')} | {metrics.get((name, 'sequences'), '?')} "
             f"| {metrics.get((name, 'taxids'), '?')} |"
         )
+    lines += [
+        "",
+        "## Contents",
+        "",
+        "- `taxonomy/` — the NCBI taxonomy (nodes, names, merged, delnodes) all taxIDs refer to",
+        "- `<source>/shards/` — bgzipped FASTA shards with `.fai`/`.gzi` indexes",
+        "- `<source>/acc2taxid.gz` — sequence accession -> taxID",
+        "- `<source>/reference.yaml` — the source's entry for the classifier config"
+        " (number of shards, shard path, acc2taxid, taxonomy)",
+        "- `<source>/genomes.tsv` — the genomes in the catalogue: accession, organism, taxID,",
+        "  lineage, NCBI assembly statistics, and their sequences, organelles and shards here",
+        "- `<source>/assemblies.tsv.gz` — every assembly NCBI offered, same columns, with",
+        "  `status` (in the catalogue, or why not) and the genome that represents its species",
+        "- `<source>/sequences.tsv.gz` — every sequence: genome, shard, length, taxID, organelle",
+        "- `versions.tsv` — snapshot dates, pipeline commit and tool versions",
+        "- `summary.tsv`, `validation.tsv`, `config.used.yaml` — build numbers, checks and exact settings",
+        "- `MANIFEST.sha256` — checksums; verify with `sha256sum -c MANIFEST.sha256`",
+        "",
+        "Use the taxonomy in this folder together with the acc2taxid files: taxIDs are",
+        "merged and deleted between NCBI taxonomy versions, so a different taxdump",
+        "can give wrong or missing assignments.",
+    ]
     return "\n".join(lines) + "\n"
 
 
@@ -155,23 +185,26 @@ def main():
         shutil.rmtree(staging)
     staging.mkdir()
 
+    final = releases.resolve() / version  # where users will find it
     for name, _ in sources:
         shard_dir = data / name / "shards"
         shards = sorted(p for p in shard_dir.iterdir() if p.is_file()) if shard_dir.is_dir() else []
-        if not shards:
+        n_shards = sum(p.name.endswith(SHARD_SUFFIX) for p in shards)
+        if not n_shards:
             fail(f"no shards found in {shard_dir}")
         for path in shards:
-            link_or_copy(path, staging / "shards" / name / path.name)
+            link_or_copy(path, staging / name / "shards" / path.name)
         link_or_copy(build / "taxonomy" / "ncbi" / f"{name}.acc2taxid.gz",
-                     staging / "taxonomy" / "acc2taxid" / f"{name}.acc2taxid.gz")
+                     staging / name / "acc2taxid.gz")
         for suffix, required in TABLES:
             path = build / "metadata" / f"{name}.{suffix}"
             if path.exists():
-                link_or_copy(path, staging / "tables" / path.name)
+                link_or_copy(path, staging / name / suffix)
             elif required:
                 fail(f"missing {path}")
+        (staging / name / "reference.yaml").write_text(reference_yaml(name, n_shards, final))
     for name in TAXDUMP_FILES:
-        link_or_copy(Path(args.taxdump) / name, staging / "taxonomy" / "taxdump" / name)
+        link_or_copy(Path(args.taxdump) / name, staging / "taxonomy" / name)
     for name in REPORTS:
         shutil.copy2(report_dir / name, staging / name)
 

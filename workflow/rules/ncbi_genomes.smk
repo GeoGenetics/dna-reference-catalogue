@@ -6,8 +6,12 @@
 # Nothing but metadata is downloaded until select_genomes has run.
 #
 # Like every source type, it ends by delivering the two things stage 2 needs:
-#   metadata/{source}.selected.tsv       the genomes in this build
-#   data/{source}/raw/{accession}.fna.gz  one raw FASTA per genome
+#   metadata/{source}.selected.tsv          the genomes in this build
+#   <data_dir>/cache/ncbi_genomes/{accession}.fna.gz
+#                                           one raw FASTA per genome, kept
+#                                           and reused by later builds
+
+NCBI_CACHE = f"{CACHE}/ncbi_genomes"
 
 
 rule metadata_raw:
@@ -123,11 +127,15 @@ def selected_accessions(source):
 
 
 rule download_genome:
-    """Download one selected genome from NCBI (end of stage 1)."""
+    """Download one selected genome from NCBI into the shared cache (end of stage 1).
+
+    Not temporary: if the file is already in the cache (from any earlier
+    build), Snakemake skips the download. The download is atomic, so the
+    cache never holds a partial file.
+    """
     output:
-        temp(f"{DATA}/{{source}}/raw/{{accession}}.fna.gz"),
+        f"{NCBI_CACHE}/{{accession}}.fna.gz",
     wildcard_constraints:
-        source="|".join(NCBI_GENOME_SOURCES),
         accession=r"GC[AF]_\d+\.\d+",
     conda:
         "../envs/datasets.yaml"
@@ -135,7 +143,7 @@ rule download_genome:
         ncbi_connections=1,
     retries: 3
     log:
-        f"{BUILD}/logs/{{source}}/download/{{accession}}.log",
+        f"{BUILD}/logs/download/{{accession}}.log",
     shell:
         "python3 src/download_genome.py {wildcards.accession} {output} > {log} 2>&1"
 

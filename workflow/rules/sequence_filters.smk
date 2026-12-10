@@ -1,10 +1,11 @@
 # STAGE 2 - sequence filters, for sources of ANY type.
 #
-# Starts from what stage 1 delivers:  data/{source}/raw/{genome}.fna.gz
+# Starts from what stage 1 delivers: one raw FASTA per genome, at
+# raw_genome(source, genome) (for NCBI sources: the shared download cache).
 # Runs the filter steps listed under the source's `sequence_filters:` in
 # config.yaml, in that order. Each step reads the output of the previous one:
 #
-#   raw/{genome}.fna.gz
+#   raw FASTA
 #     -> sequence_filters/{genome}/1.<first filter>.fna.gz
 #     -> sequence_filters/{genome}/2.<second filter>.fna.gz  -> ...
 #     -> genomes/{genome}.fas.gz (+ .fai, .gzi)   bgzipped, indexed, checked
@@ -32,7 +33,7 @@ def step_input(wildcards):
     """Input of a filter step: the raw genome, or the previous step's output."""
     number = int(wildcards.step)
     if number == 1:
-        return f"{DATA}/{wildcards.source}/raw/{wildcards.genome}.fna.gz"
+        return raw_genome(wildcards.source, wildcards.genome)
     return step_file(wildcards.source, wildcards.genome, number - 1, ".fna.gz")
 
 
@@ -44,7 +45,7 @@ def step_settings(wildcards):
 def last_step_output(wildcards):
     n = len(filter_steps(wildcards.source))
     if n == 0:
-        return f"{DATA}/{wildcards.source}/raw/{wildcards.genome}.fna.gz"
+        return raw_genome(wildcards.source, wildcards.genome)
     return step_file(wildcards.source, wildcards.genome, n, ".fna.gz")
 
 
@@ -128,14 +129,14 @@ rule finalize_genome:
         first_summary=lambda wc: step_file(wc.source, wc.genome, 1, ".summary.tsv"),
         min_sequences=lambda wc: SOURCES[wc.source]["genome_check"]["min_sequences"],
         min_bp=lambda wc: SOURCES[wc.source]["genome_check"]["min_bp"],
-        # This genome's temporary FASTA files (raw download, each filter step).
-        # Deleted here, as soon as the genome is final: Snakemake itself only
-        # removes temp() files after the plan_shards checkpoint, i.e. after ALL
-        # genomes are done, so in a full build they would pile up (terabytes).
+        # This genome's temporary FASTA files (each filter step). Deleted here,
+        # as soon as the genome is final: Snakemake itself only removes temp()
+        # files after the plan_shards checkpoint, i.e. after ALL genomes are
+        # done, so in a full build they would pile up (terabytes). The raw
+        # download stays in the cache for later builds.
         cleanup=lambda wc: " ".join(
-            [f"{DATA}/{wc.source}/raw/{wc.genome}.fna.gz"]
-            + [step_file(wc.source, wc.genome, i, ".fna.gz")
-               for i in range(1, len(filter_steps(wc.source)) + 1)]
+            step_file(wc.source, wc.genome, i, ".fna.gz")
+            for i in range(1, len(filter_steps(wc.source)) + 1)
         ),
     threads: 2
     conda:
