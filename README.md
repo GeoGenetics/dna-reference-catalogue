@@ -2,25 +2,26 @@
 
 A reproducible [Snakemake](https://snakemake.readthedocs.io) pipeline that builds a genomic reference catalogue for read-level taxonomic classification of environmental DNA (eDNA).
 
-Each release gives users three things:
+Each release gives users four things:
 
 1. **Shards**: the reference sequences, split into bgzipped and indexed FASTA files that fit the alignment program's limits
 2. **acc2taxid**: one table per source mapping every sequence to its NCBI taxID
 3. **taxdump**: the exact NCBI taxonomy snapshot those taxIDs refer to
+4. **Tables to look things up**: every genome with its taxID, lineage and NCBI statistics; every assembly NCBI offered, with why it is in the catalogue or not; and every sequence (see [Finding a genome](#finding-a-genome))
 
 The first source is eukaryotic whole-genome assemblies from NCBI (RefSeq and GenBank). The pipeline is built so that further sources, including non-NCBI ones, can be added as new source types.
 
 ## Pipeline
 
-| Step | What happens | Main outputs (`<output_dir>/<version>/`) |
+| Step | What happens | Main outputs (`<data_dir>/builds/<version>/`) |
 |---|---|---|
 | 1. Metadata | Download assembly metadata from NCBI Datasets (no sequences) | `metadata/<source>.metadata_raw.jsonl.gz` |
 | 2. Metadata filters | Filter assemblies **before download** (status, notes, hybrids, N50, coverage, contigs, gaps) | `metadata/<source>.metadata_filters.*` |
 | 3. Best per species | Keep one assembly per species, preferring RefSeq | `metadata/<source>.best_per_species.tsv`, `species_lost.tsv` |
 | 4. Selection | Final genome list (optionally a small random subset for testing) | `metadata/<source>.selected.tsv` |
 | 5. Sequence filters | Download genomes, then apply a configurable chain of filters (remove gaps, minimum length) and report every change | `metadata/<source>.sequence_filters.*` |
-| 6. Shards | Shuffle all sequences (fixed seed) into shards below size and sequence-count limits | `metadata/<source>.shards.*`; shards in the data folder: `<source>/shards/<source>.<n>.fas.gz` |
-| 7. Annotation | acc2taxid and a per-sequence table (molecule type, organelles, original headers) | `taxonomy/ncbi/<source>.acc2taxid.gz`, `metadata/<source>.sequences.tsv.gz` |
+| 6. Shards | Shuffle all sequences (fixed seed) into shards below size and sequence-count limits | `metadata/<source>.shards.*`, `work/<source>/shards/<source>.<n>.fas.gz` |
+| 7. Annotation | acc2taxid, a per-sequence table (molecule type, organelles, original headers), and the genome tables users search | `taxonomy/ncbi/<source>.acc2taxid.gz`, `metadata/<source>.sequences.tsv.gz`, `genomes.tsv`, `assemblies.tsv.gz` |
 | 8. Release reports | Summary, tool and snapshot versions, release-wide validation | `release/summary.tsv`, `versions.tsv`, `validation.tsv` |
 | 9. Publish | Copy the deliverables into a read-only release for users (run on purpose only) | `<releases>/<version>/` |
 
@@ -46,11 +47,11 @@ snakemake --profile workflow/profiles/local -n      # dry run: show the plan
 snakemake --profile workflow/profiles/local         # build the test catalogue
 ```
 
-The local profile uses 4 cores, builds the tools' conda environments automatically (`workflow/envs/`), and allows at most 2 parallel NCBI downloads. With the default `config.yaml`, it builds a **test catalogue**: 12 random genomes and tiny shards, in about 6 minutes. The results are in `catalogue/dev/`:
+The local profile uses 4 cores, builds the tools' conda environments automatically (`workflow/envs/`), and allows at most 2 parallel NCBI downloads. With the default `config.yaml`, it builds a **test catalogue**: 12 random genomes and tiny shards, in about 6 minutes. The results are in `catalogue/builds/dev/`:
 
 ```bash
-column -t -s $'\t' catalogue/dev/release/summary.tsv
-column -t -s $'\t' catalogue/dev/release/validation.tsv
+column -t -s $'\t' catalogue/builds/dev/release/summary.tsv
+column -t -s $'\t' catalogue/builds/dev/release/validation.tsv
 ```
 
 ## Configuration
@@ -68,18 +69,20 @@ Settings on the command line (`--config`, `--configfile`) override all of these.
 ### Builds and folders
 
 - `catalogue.version` is the name of a build. It is `dev` while developing, so one folder is reused. For a release, give it a name, e.g. `2027-06`. The NCBI snapshot dates are recorded separately in `versions.tsv`.
-- `catalogue.output_dir` holds the small files: metadata, taxonomy, logs, reports.
-- `catalogue.data_dir`, if set, holds the large files away from the code:
+- `catalogue.data_dir` is where everything the pipeline writes goes. The default, `catalogue`, is inside the repository folder (ignored by Git) for local tests; on the cluster, set it in `workflow/config/local.yaml`. All files of one build stay together:
 
 ```
 <data_dir>/
-├── work/<version>/        genomes and shards while building (pipeline only)
+├── builds/<version>/
+│   ├── metadata/          NCBI metadata, filter reports, genome and sequence tables
+│   ├── taxonomy/ncbi/     taxdump and <source>.acc2taxid.gz
+│   ├── logs/
+│   ├── release/           summary, versions, validation, config.used.yaml
+│   └── work/<source>/     raw downloads, filtered genomes, shards
 └── releases/
     ├── <version>/         published release, read-only
     └── latest -> <version>
 ```
-
-Without `data_dir`, these go to `<output_dir>/<version>/data/` and `<output_dir>/releases/`.
 
 ## Releases
 
@@ -101,11 +104,45 @@ A release contains:
 ├── shards/<source>/              *.fas.gz, .fai, .gzi
 ├── taxonomy/acc2taxid/<source>.acc2taxid.gz
 ├── taxonomy/taxdump/             nodes.dmp, names.dmp, merged.dmp, delnodes.dmp, TAXDUMP_DATE
+├── tables/                       <source>.genomes.tsv, .assemblies.tsv.gz, .sequences.tsv.gz
 ├── versions.tsv  summary.tsv  validation.tsv  config.used.yaml
 └── MANIFEST.sha256               check with: sha256sum -c MANIFEST.sha256
 ```
 
 Always use the taxdump shipped with a release together with its acc2taxid files, because NCBI merges and deletes taxIDs between taxonomy versions.
+
+## Finding a genome
+
+Two tables per NCBI source, with the same columns:
+
+- `tables/<source>.genomes.tsv`: the genomes **in the catalogue**, one per species
+- `tables/<source>.assemblies.tsv.gz`: **every** assembly NCBI offered for the source
+
+Each row has the accession, organism, taxID, the species and its lineage (genus up to domain), the NCBI assembly details reported in v3 (BioProject, BioSample and its owner, assembly level, contig/scaffold N50 and L50, contigs, scaffolds, gaps, GC, coverage, organelles, total and ungapped length), and:
+
+| Column | Meaning |
+|---|---|
+| `status` | `in_catalogue`, or why not: `removed_by_metadata_filter`, `not_best_for_species`, `removed_by_sequence_filters`, `not_in_subset` (test builds) |
+| `status_detail` | the filter or check that removed it |
+| `representative_accession` | the genome that represents this assembly's species in the catalogue (empty if the species has none) |
+| `catalogue_sequences`, `catalogue_bp` | what of the genome is in the shards, after the sequence filters |
+| `catalogue_mitochondrion`, `catalogue_plastid` | number of organelle sequences in the shards |
+| `catalogue_shards` | the shards that hold its sequences |
+
+Rows are sorted by species, so a species' catalogue genome comes first, followed by the assemblies that were not chosen. Examples:
+
+```bash
+# Is a species in the catalogue, and with which genome and taxID?
+grep -i "ursus arctos" tables/wgs_eukaryota.genomes.tsv | cut -f1,5,8,9,10
+
+# Why is an assembly not in the catalogue?
+zgrep GCA_000000000.1 tables/wgs_eukaryota.assemblies.tsv.gz | cut -f1-4
+
+# Which genome and shard does a sequence come from?
+zgrep -w NC_012920.1 tables/wgs_eukaryota.sequences.tsv.gz
+```
+
+The tables open directly in R (`readr::read_tsv`) or a spreadsheet.
 
 ## Repository layout
 
@@ -123,7 +160,7 @@ tests/                    unit tests (pytest)
 ## Status
 
 - Built and validated end-to-end locally (macOS, Apple Silicon) on the test subset.
-- Full-scale builds on dandy (KU) are being set up: `workflow/profiles/dandy` is prepared but not yet tested.
+- Built and validated on dandy (KU) with test subsets of 300 and 1,000 genomes (`workflow/profiles/dandy`); a full-scale build is next.
 
 ## License
 

@@ -8,6 +8,10 @@
 #   taxonomy/ncbi/{source}.acc2taxid.gz   sequence -> taxID (as in v3)
 #   metadata/{source}.sequences.tsv.gz    one row per sequence in the shards
 #   metadata/{source}.organelles.tsv      mitochondrial and plastid sequences
+#
+# And, for NCBI sources, the tables users search (genome_tables):
+#   metadata/{source}.genomes.tsv         the genomes in the catalogue
+#   metadata/{source}.assemblies.tsv.gz   every assembly, with why it is in or out
 
 
 def pass_genomes(source):
@@ -60,4 +64,32 @@ rule sequence_table:
             --genome-dir {DATA}/{wildcards.source}/genomes {params.reports} \
             --sequences {output.sequences} --acc2taxid {output.acc2taxid} \
             --organelles {output.organelles} --log {output.log}
+        """
+
+
+rule genome_tables:
+    """User-facing tables: every assembly, and the genomes in the catalogue."""
+    input:
+        metadata=f"{META}/{{source}}.metadata_raw.jsonl.gz",
+        report=f"{META}/{{source}}.metadata_filters.report.tsv.gz",
+        best=f"{META}/{{source}}.best_per_species.tsv",
+        selected=f"{META}/{{source}}.selected.tsv",
+        checks=f"{META}/{{source}}.sequence_filters.genomes.tsv",
+        sequences=f"{META}/{{source}}.sequences.tsv.gz",
+        nodes=f"{TAXDUMP}/nodes.dmp",
+    output:
+        assemblies=f"{META}/{{source}}.assemblies.tsv.gz",
+        genomes=f"{META}/{{source}}.genomes.tsv",
+    wildcard_constraints:
+        source="|".join(NCBI_GENOME_SOURCES),
+    params:
+        rank=lambda wc: SOURCES[wc.source]["select_best"]["rank"],
+    shell:
+        """
+        python3 src/annotation/genome_tables.py \
+            --metadata {input.metadata} --filter-report {input.report} \
+            --best {input.best} --selected {input.selected} \
+            --genome-checks {input.checks} --sequences {input.sequences} \
+            --taxdump {TAXDUMP} --rank {params.rank} \
+            --assemblies {output.assemblies} --genomes {output.genomes}
         """

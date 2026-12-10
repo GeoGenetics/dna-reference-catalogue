@@ -48,3 +48,4 @@ rule all:
         f"{RELEASE}/versions.tsv",
         f"{RELEASE}/summary.tsv",
         f"{RELEASE}/validation.tsv",
+        [f"{META}/{s}.genomes.tsv" for s in NCBI_GENOME_SOURCES],

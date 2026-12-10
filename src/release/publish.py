@@ -5,6 +5,10 @@ What users get, in <releases>/<version>/:
   shards/<source>/             bgzipped FASTA shards + .fai/.gzi indexes
   taxonomy/acc2taxid/          <source>.acc2taxid.gz, one per source
   taxonomy/taxdump/            the NCBI taxonomy snapshot the taxIDs refer to
+  tables/                      <source>.genomes.tsv (genomes in the catalogue),
+                               <source>.assemblies.tsv.gz (every assembly, in or
+                               out, and why), <source>.sequences.tsv.gz (every
+                               sequence: genome, shard, taxID, organelle)
   versions.tsv, summary.tsv, validation.tsv, config.used.yaml
   MANIFEST.sha256              checksum of every file above
 
@@ -32,6 +36,8 @@ from pathlib import Path
 
 TAXDUMP_FILES = ["nodes.dmp", "names.dmp", "merged.dmp", "delnodes.dmp", "TAXDUMP_DATE"]
 REPORTS = ["versions.tsv", "summary.tsv", "validation.tsv", "config.used.yaml"]
+# Per-source tables for users; "required" ones exist for every source type.
+TABLES = [("sequences.tsv.gz", True), ("genomes.tsv", False), ("assemblies.tsv.gz", False)]
 
 
 def fail(message):
@@ -83,6 +89,11 @@ def readme(version, sources, versions, summary, published):
         "- `shards/<source>/` — bgzipped FASTA shards with `.fai`/`.gzi` indexes",
         "- `taxonomy/acc2taxid/<source>.acc2taxid.gz` — sequence accession -> taxID, one file per source",
         "- `taxonomy/taxdump/` — the NCBI taxonomy (nodes, names, merged, delnodes) the taxIDs refer to",
+        "- `tables/<source>.genomes.tsv` — the genomes in the catalogue: accession, organism, taxID,",
+        "  lineage, NCBI assembly statistics, and their sequences, organelles and shards here",
+        "- `tables/<source>.assemblies.tsv.gz` — every assembly NCBI offered, same columns, with",
+        "  `status` (in the catalogue, or why not) and the genome that represents its species",
+        "- `tables/<source>.sequences.tsv.gz` — every sequence: genome, shard, length, taxID, organelle",
         "- `versions.tsv` — snapshot dates, pipeline commit and tool versions",
         "- `summary.tsv`, `validation.tsv`, `config.used.yaml` — build numbers, checks and exact settings",
         "- `MANIFEST.sha256` — checksums; verify with `sha256sum -c MANIFEST.sha256`",
@@ -153,6 +164,12 @@ def main():
             link_or_copy(path, staging / "shards" / name / path.name)
         link_or_copy(build / "taxonomy" / "ncbi" / f"{name}.acc2taxid.gz",
                      staging / "taxonomy" / "acc2taxid" / f"{name}.acc2taxid.gz")
+        for suffix, required in TABLES:
+            path = build / "metadata" / f"{name}.{suffix}"
+            if path.exists():
+                link_or_copy(path, staging / "tables" / path.name)
+            elif required:
+                fail(f"missing {path}")
     for name in TAXDUMP_FILES:
         link_or_copy(Path(args.taxdump) / name, staging / "taxonomy" / "taxdump" / name)
     for name in REPORTS:

@@ -25,6 +25,9 @@ def make_build(tmp_path, status="PASS", dirty="0"):
         (taxdump / name).write_text(name + "\n")
     (taxdump / "TAXDUMP_DATE").write_text("2027-06-01\n")
     (build / "taxonomy" / "ncbi" / "src1.acc2taxid.gz").write_text("acc\n")
+    (build / "metadata").mkdir()
+    for suffix in ("sequences.tsv.gz", "genomes.tsv", "assemblies.tsv.gz"):
+        (build / "metadata" / f"src1.{suffix}").write_text(suffix + "\n")
     reports = build / "release"
     reports.mkdir()
     (reports / "validation.tsv").write_text(
@@ -61,6 +64,8 @@ def test_publishes_complete_read_only_release(tmp_path):
         f"src1.{n}{s}" for n in (1, 2) for s in (".fas.gz", ".fas.gz.fai", ".fas.gz.gzi", ".stats.tsv"))
     assert (release / "taxonomy" / "acc2taxid" / "src1.acc2taxid.gz").exists()
     assert (release / "taxonomy" / "taxdump" / "TAXDUMP_DATE").exists()
+    assert sorted(p.name for p in (release / "tables").iterdir()) == [
+        "src1.assemblies.tsv.gz", "src1.genomes.tsv", "src1.sequences.tsv.gz"]
     assert "2027-06-01" in (release / "README.md").read_text()
 
     manifest = (release / "MANIFEST.sha256").read_text().splitlines()
