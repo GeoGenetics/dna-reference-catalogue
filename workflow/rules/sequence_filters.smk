@@ -63,8 +63,14 @@ wildcard_constraints:
 
 # ------------------------------------------------------------ filter steps
 
+# Priorities: later steps first, so each genome is finished (and its
+# temporary files deleted) before many new genomes are started. Without them,
+# all genomes would go through step 1 first, then step 2, ..., and the
+# temporary files of every genome would exist at the same time.
+
 rule sequence_filter_remove_gaps:
     """Remove gap characters ('-', '.') from sequences (as in run.sh). Ns are kept."""
+    priority: 10
     input:
         step_input,
     output:
@@ -77,6 +83,7 @@ rule sequence_filter_remove_gaps:
 
 rule sequence_filter_min_length:
     """Remove sequences shorter than `min_length` (as in run.sh: 1000 bp)."""
+    priority: 15
     input:
         step_input,
     output:
@@ -93,6 +100,7 @@ rule sequence_filter_min_length:
 
 rule sequence_filter_report:
     """For any filter step: which sequences it removed or changed."""
+    priority: 20
     input:
         before=step_input,
         after=f"{STEP}.{{filter}}.fna.gz",
@@ -117,6 +125,7 @@ rule sequence_filter_report:
 
 rule finalize_genome:
     """bgzip and index the filtered genome; reject it if too little is left."""
+    priority: 30
     input:
         fasta=last_step_output,
         reports=all_step_reports,
@@ -138,7 +147,10 @@ rule finalize_genome:
             step_file(wc.source, wc.genome, i, ".fna.gz")
             for i in range(1, len(filter_steps(wc.source)) + 1)
         ),
-    threads: 2
+    # One core: bgzip at level 1 is fast. With 2, a finalize job would wait
+    # for two cores to be free at once, which never happens while 1-core
+    # filter jobs keep filling every core that frees up.
+    threads: 1
     conda:
         "../envs/seqtools.yaml"
     shell:

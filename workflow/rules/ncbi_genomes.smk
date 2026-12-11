@@ -138,6 +138,9 @@ rule download_genome:
     """
     output:
         f"{NCBI_CACHE}/{{accession}}.fna.gz",
+    # Highest priority: downloads are limited by ncbi_connections anyway, and
+    # must keep running while the filters are busy.
+    priority: 40
     wildcard_constraints:
         accession=r"GC[AF]_\d+\.\d+",
     conda:

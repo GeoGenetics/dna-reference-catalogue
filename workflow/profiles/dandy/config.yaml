@@ -7,7 +7,7 @@
 #   tmux new -s catalogue
 #   snakemake --profile workflow/profiles/dandy
 executor: local
-cores: 32
+cores: 64
 use-conda: true
 configfiles:
   - workflow/config/hpc.yaml
@@ -18,9 +18,19 @@ keep-going: true
 rerun-incomplete: true
 printshellcmds: true
 
-# At most 3 downloads from NCBI at the same time.
+# At most 8 downloads from NCBI at the same time (measured: ~615 genomes
+# per hour, against ~350 with 5).
 resources:
-  - ncbi_connections=3
+  - ncbi_connections=8
+
+# Job selection. The default ("ilp") solves an optimisation problem, with a
+# 10 s time limit, every time a job finishes; with thousands of jobs ready
+# (genomes from the cache) that makes Snakemake itself the bottleneck. The
+# greedy scheduler is fast. Order comes from the rules' `priority:` only
+# (finish each genome before starting new ones, downloads first), not from
+# file sizes, which would cost a file-system check per input per round.
+scheduler: greedy
+scheduler-greedy-omit-prioritize-by-temp-and-input: true
 
 rerun-triggers:
   - mtime
