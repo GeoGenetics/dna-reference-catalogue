@@ -1,6 +1,7 @@
 import csv
 import json
 import os
+import sys
 
 configfile: "config.yaml"
 
@@ -63,3 +64,27 @@ rule all:
         f"{RELEASE}/summary.tsv",
         f"{RELEASE}/validation.tsv",
         [f"{META}/{s}.genomes.tsv" for s in NCBI_GENOME_SOURCES],
+
+
+# At the end of a run: say whether the build passed validation. A failed check
+# does not stop the run (validation.tsv is kept, to see what is wrong), but a
+# build with any FAIL cannot be published.
+def report_validation():
+    path = f"{RELEASE}/validation.tsv"
+    if not os.path.exists(path):
+        return
+    with open(path) as handle:
+        rows = [line.rstrip("\n").split("\t") for line in handle][1:]
+    failed = [r for r in rows if r[2] != "PASS"]
+    if failed:
+        print(f"\nVALIDATION FAILED: {len(failed)} of {len(rows)} checks. "
+              "This build cannot be published.", file=sys.stderr)
+        for check, source, status, detail in failed:
+            print(f"  {check} ({source}): {detail}", file=sys.stderr)
+        print(f"See {path}\n", file=sys.stderr)
+    else:
+        print(f"\nValidation: all {len(rows)} checks PASS ({path})\n", file=sys.stderr)
+
+
+onsuccess:
+    report_validation()

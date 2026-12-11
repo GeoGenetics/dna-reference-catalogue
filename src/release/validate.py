@@ -7,7 +7,10 @@ Checks, across all sources of the release:
   4. shard_limits      every shard below both limits (recomputed from its index)
   5. counts_agree      per source: sequences and bp after stage 2 == in shards
 
-Output: TSV  check, source, status (PASS/FAIL), detail. Exit code 1 if any FAIL.
+Output: TSV  check, source, status (PASS/FAIL), detail. Every check runs, and
+the table is always written; failed checks are also printed. A build with any
+FAIL cannot be published (publish.py refuses it). With --strict, the exit code
+is 1 if any check failed.
 """
 
 import argparse
@@ -29,6 +32,8 @@ def main():
     parser.add_argument("--max-sequences", type=int, required=True)
     parser.add_argument("--line-width", type=int, required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--strict", action="store_true",
+                        help="exit with code 1 if any check fails")
     args = parser.parse_args()
 
     build = Path(args.build)
@@ -104,7 +109,7 @@ def main():
     failed = [r for r in results if r[2] == "FAIL"]
     for r in failed:
         print("FAIL:", *r, file=sys.stderr)
-    sys.exit(1 if failed else 0)
+    sys.exit(1 if failed and args.strict else 0)
 
 
 if __name__ == "__main__":

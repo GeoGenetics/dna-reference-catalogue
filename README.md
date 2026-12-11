@@ -25,7 +25,7 @@ Sources so far are whole-genome assemblies from NCBI (RefSeq and GenBank) of euk
 | 8. Release reports | Summary, tool and snapshot versions, release-wide validation | `release/summary.tsv`, `versions.tsv`, `validation.tsv` |
 | 9. Publish | Copy the deliverables into a read-only release for users (run on purpose only) | `<releases>/<version>/` |
 
-The build fails if any validation check fails. The checks cover unique sequence IDs, acc2taxid matching the shards, all taxIDs present in the taxonomy, shard limits, and sequence and bp counts agreeing between steps.
+Every validation check runs and is written to `validation.tsv`, also when one fails; the end of the run then says `VALIDATION FAILED` and lists the failed checks, and such a build cannot be published. The checks cover unique sequence IDs, acc2taxid matching the shards, all taxIDs present in the taxonomy, shard limits, and sequence and bp counts agreeing between steps.
 
 ### Organelles and other molecules
 

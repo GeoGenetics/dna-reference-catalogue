@@ -73,7 +73,9 @@ rule release_summary:
 
 
 rule validate_release:
-    """Release-wide checks. Fails the build if any check fails."""
+    """Release-wide checks. Always writes validation.tsv, also when a check
+    fails (then the build cannot be published, and the end of the run says so).
+    """
     input:
         release_inputs(["shards.summary.tsv", "sequence_filters.log.tsv"]),
         [f"{BUILD}/taxonomy/ncbi/{s}.acc2taxid.gz" for s in SOURCES],
