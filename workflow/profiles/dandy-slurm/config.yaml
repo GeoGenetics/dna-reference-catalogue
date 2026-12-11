@@ -1,0 +1,76 @@
+# Full builds with the jobs on dandy's SLURM cluster (partition compregular,
+# account caeg). Snakemake itself runs on a sandbox node, in tmux, as with
+# the dandy profile; it submits each step as a SLURM job and waits for it.
+#
+#   snakemake --profile workflow/profiles/dandy-slurm
+#
+# Needs the SLURM plugin in the snakemake environment, once:
+#   conda install -n snakemake -c conda-forge -c bioconda snakemake-executor-plugin-slurm
+#
+# Steps that talk to NCBI or are tiny run on the sandbox node itself
+# (`localrules` in the Snakefile): downloads gain nothing from the cluster,
+# and a short job would spend longer in the queue than running.
+executor: slurm
+jobs: 200                # SLURM jobs submitted or running at the same time
+local-cores: 16          # cores for the local steps on the sandbox node
+use-conda: true
+configfiles:
+  - workflow/config/hpc.yaml
+
+keep-going: true
+rerun-incomplete: true
+printshellcmds: true
+latency-wait: 120        # network storage: wait for a job's files to appear
+
+resources:
+  - ncbi_connections=8   # local downloads, as in the dandy profile
+
+scheduler: greedy
+scheduler-greedy-omit-prioritize-by-temp-and-input: true
+
+rerun-triggers:
+  - mtime
+  - input
+
+# Per-genome steps are many small jobs: submit them as SLURM job arrays
+# (one sbatch call for many jobs), which is much lighter for the scheduler.
+slurm-array-jobs: "sequence_filter_remove_gaps,sequence_filter_min_length,sequence_filter_report,finalize_genome,genome_headers,build_shard,blast_db_extract"
+slurm-logdir: .snakemake/slurm_logs
+
+# Every job: account, partition, and default time (minutes) and memory (MB).
+default-resources:
+  slurm_account: caeg
+  slurm_partition: compregular
+  runtime: 60
+  mem_mb: 4000
+
+# Steps that need more. Sizes are generous first estimates for full builds
+# (bacteria: >1 million assemblies; core_nt: tens of millions of sequences);
+# the run's SLURM logs show what each step really used.
+set-resources:
+  filter_metadata:
+    mem_mb: 16000
+  select_best:
+    mem_mb: 32000
+  plan_shards:
+    mem_mb: 32000
+  build_shard:
+    runtime: 240
+    mem_mb: 16000
+  sequence_table:
+    runtime: 240
+    mem_mb: 128000
+  genome_tables:
+    runtime: 120
+    mem_mb: 64000
+  blast_db_select:
+    runtime: 240
+    mem_mb: 128000
+  blast_db_extract:
+    runtime: 120
+    mem_mb: 8000
+  sequence_filters_source_report:
+    mem_mb: 16000
+  validate_release:
+    runtime: 120
+    mem_mb: 16000

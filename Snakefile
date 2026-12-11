@@ -33,6 +33,23 @@ BLAST_DB_SOURCES = [
     name for name, src in SOURCES.items() if src["type"] == "blast_db"
 ]
 
+# Steps run on the machine where Snakemake runs, never as cluster jobs (only
+# matters with an executor such as SLURM): they talk to NCBI, whose
+# connections are limited (resource ncbi_connections), or are too small to be
+# worth a place in the queue.
+localrules:
+    taxdump,
+    metadata_raw,
+    download_genome,
+    sequence_reports_batch,
+    blast_db_update,
+    blast_db_metadata_raw,
+    release_config,
+    release_versions,
+    release_summary,
+    check_shards,
+
+
 include: "workflow/rules/taxonomy.smk"
 include: "workflow/rules/ncbi_genomes.smk"
 include: "workflow/rules/blast_db.smk"

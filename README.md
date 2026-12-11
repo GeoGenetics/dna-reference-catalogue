@@ -67,6 +67,7 @@ column -t -s $'\t' catalogue/builds/dev/release/validation.tsv
 | `workflow/config/local.yaml` | Machine-specific settings, e.g. `data_dir` on the cluster. Read automatically if present. See `local.example.yaml` | **no** |
 | `workflow/profiles/local/` | How Snakemake runs on a workstation (test subset) | yes |
 | `workflow/profiles/dandy/` | Full builds on a dandy sandbox node (includes `hpc.yaml`) | yes |
+| `workflow/profiles/dandy-slurm/` | Full builds with the jobs on dandy's SLURM cluster (account `caeg`); NCBI downloads and tiny steps stay on the node where Snakemake runs. Needs `snakemake-executor-plugin-slurm`. | yes |
 
 Settings on the command line (`--config`, `--configfile`) override all of these.
 
