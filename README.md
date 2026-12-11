@@ -10,7 +10,10 @@ Each release gives users five things:
 4. **taxdump**: the exact NCBI taxonomy snapshot those taxIDs refer to
 5. **Tables to look things up**: every genome with its taxID, lineage and NCBI statistics; every assembly NCBI offered, with why it is in the catalogue or not; and every sequence (see [Finding a genome](#finding-a-genome))
 
-Sources so far are whole-genome assemblies from NCBI (RefSeq and GenBank) of eukaryotes (`wgs_eukaryota`), bacteria (`wgs_bacteria`) and archaea (`wgs_archaea`), each with its own metadata filters: the v3 filters for eukaryotes, NCBI's CheckM completeness and contamination for prokaryotes. Each source becomes a separate sub-catalogue with its own shards; all share one NCBI taxonomy. Further sources, including non-NCBI ones, are added as new source types.
+Sources so far:
+
+- whole-genome assemblies from NCBI (RefSeq and GenBank) of eukaryotes (`wgs_eukaryota`), bacteria (`wgs_bacteria`) and archaea (`wgs_archaea`), each with its own metadata filters: the v3 filters for eukaryotes, NCBI's CheckM completeness and contamination for prokaryotes;
+- `core_nt`, NCBI's BLAST nucleotide database, built exactly as in v3: sequences of Eukaryota and of "other entries" (vectors, synthetic constructs, environmental sequences), at least 20 bp, identical sequences of one taxon kept once, PDB entries removed, and only for taxa **without** a genome in `wgs_eukaryota` (exact taxID match). It adds the genes and barcodes of organisms known only from them. Each source becomes a separate sub-catalogue with its own shards; all share one NCBI taxonomy. Further sources, including non-NCBI ones, are added as new source types.
 
 ## Pipeline
 

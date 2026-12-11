@@ -30,6 +30,7 @@ subset:
   enabled: true
   n_genomes: 12
   max_genome_size_mb: 60
+  n_sequences: 1000         # BLAST-database sources (core_nt): sequences kept
   seed: 12345
 
 # Each source produces its own FASTA shards and acc2taxid table.
@@ -125,6 +126,27 @@ sources:
       - filter: remove_gaps
       - filter: min_length
         min_length: 1000
+    genome_check:
+      min_sequences: 1
+      min_bp: 1
+
+  # NCBI's BLAST nucleotide database core_nt, exactly as in v3: sequences of
+  # Eukaryota (2759) and "other entries" (2787854: vectors, synthetic
+  # constructs, environmental sequences ...), only for taxa WITHOUT a genome
+  # in wgs_eukaryota. Adds genes and barcodes of organisms known only from them.
+  core_nt:
+    type: blast_db
+    database: core_nt
+    taxids: [2759, 2787854]
+    metadata_filters:
+      min_length: 20
+      collapse_identical: true        # one per sequence hash and taxID
+      exclude_pdb: true               # protein-structure entries ("pdb|")
+      exclude_taxa_of: [wgs_eukaryota]  # exact taxIDs of that source's genomes
+    chunk_size: 500000                # sequences per chunk in stage 2
+    sequence_filters:                 # none in v3; this repeats min_length
+      - filter: min_length            # (removes nothing) so stage 2 has a step
+        min_length: 20
     genome_check:
       min_sequences: 1
       min_bp: 1

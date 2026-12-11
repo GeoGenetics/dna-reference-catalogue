@@ -29,9 +29,13 @@ SOURCES = config["sources"]
 NCBI_GENOME_SOURCES = [
     name for name, src in SOURCES.items() if src["type"] == "ncbi_genomes"
 ]
+BLAST_DB_SOURCES = [
+    name for name, src in SOURCES.items() if src["type"] == "blast_db"
+]
 
 include: "workflow/rules/taxonomy.smk"
 include: "workflow/rules/ncbi_genomes.smk"
+include: "workflow/rules/blast_db.smk"
 include: "workflow/rules/sequence_filters.smk"
 include: "workflow/rules/shards.smk"
 include: "workflow/rules/annotation.smk"
@@ -42,6 +46,8 @@ def genomes_of(source):
     """The genomes of one source in this build, whatever the source type."""
     if SOURCES[source]["type"] == "ncbi_genomes":
         return selected_accessions(source)
+    if SOURCES[source]["type"] == "blast_db":
+        return blast_db_chunks(source)
     raise ValueError(f"unknown source type for {source}")
 
 

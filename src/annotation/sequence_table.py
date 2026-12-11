@@ -102,6 +102,9 @@ def main():
     parser.add_argument("--chromosome-label", default="nuclear",
                         help='molecule label for chromosomes: "nuclear" (eukaryotes) '
                              'or "chromosome" (prokaryotes)')
+    parser.add_argument("--sequence-taxids", default="",
+                        help="TSV.gz accession, taxid, species_taxid: a taxID per "
+                             "sequence (sources whose sequences are not genomes)")
     parser.add_argument("--sequences", required=True)
     parser.add_argument("--acc2taxid", required=True)
     parser.add_argument("--organelles", required=True)
@@ -110,6 +113,12 @@ def main():
 
     with open(args.selected) as handle:
         genomes = {r["accession"]: r for r in csv.DictReader(handle, delimiter="\t")}
+
+    sequence_taxids = {}
+    if args.sequence_taxids:
+        with gzip.open(args.sequence_taxids, "rt") as handle:
+            for r in csv.DictReader(handle, delimiter="\t"):
+                sequence_taxids[r["accession"]] = (r["taxid"], r["species_taxid"])
 
     # NCBI reports are fetched in batches: <report-dir>/batch_<n>/<accession>.jsonl.gz
     report_files = {}
@@ -145,8 +154,11 @@ def main():
         organelle, evidence = classify_organelle(molecule, header)
 
         g = genomes[genome]
-        rows.append([seq_id, genome, p["shard"], p["length"], g["tax_id"],
-                     g["species_taxid"], molecule, role, organelle, evidence, header])
+        taxid, species = sequence_taxids.get(seq_id, (g["tax_id"], g["species_taxid"]))
+        if not taxid:
+            raise SystemExit(f"{seq_id}: no taxID")
+        rows.append([seq_id, genome, p["shard"], p["length"], taxid,
+                     species, molecule, role, organelle, evidence, header])
         counts[f"molecule_{molecule}"] += 1
         if organelle:
             counts[f"organelle_{organelle}_{evidence}"] += 1

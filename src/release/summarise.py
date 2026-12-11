@@ -50,6 +50,13 @@ def main():
                         "chosen_refseq", "chosen_genbank"):
                 add(source, "3 best per species", key, best.get(key, ""))
 
+        if kind == "blast_db":
+            add(source, "1 metadata", "snapshot_date", (meta / f"{source}.METADATA_DATE").read_text().strip())
+            steps = list(two_columns(meta / f"{source}.metadata_filters.log.tsv").items())
+            add(source, "2 metadata filters", "sequences_in", steps[0][1])
+            for name, value in steps[1:]:
+                add(source, "2 metadata filters", f"after_{name}", value)
+
         add(source, "4 selection", "genomes_selected", len(table(meta / f"{source}.selected.tsv")))
 
         stage2 = two_columns(meta / f"{source}.sequence_filters.log.tsv")

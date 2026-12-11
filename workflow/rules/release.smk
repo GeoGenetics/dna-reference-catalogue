@@ -27,7 +27,8 @@ rule release_versions:
     """Pipeline commit, snapshot dates and tool versions of this release."""
     input:
         taxdump_date=f"{TAXDUMP}/TAXDUMP_DATE",
-        metadata_dates=[f"{META}/{s}.METADATA_DATE" for s in NCBI_GENOME_SOURCES],
+        metadata_dates=[f"{META}/{s}.METADATA_DATE"
+                        for s in NCBI_GENOME_SOURCES + BLAST_DB_SOURCES],
     output:
         f"{RELEASE}/versions.tsv",
     params:

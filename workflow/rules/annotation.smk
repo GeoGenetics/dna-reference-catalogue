@@ -49,6 +49,8 @@ rule sequence_table:
         plan=f"{META}/{{source}}.shards.plan.tsv.gz",
         selected=f"{META}/{{source}}.selected.tsv",
         genomes=annotation_inputs,
+        sequence_taxids=lambda wc: ([f"{META}/{wc.source}.blast_db.passed.tsv.gz"]
+                                    if SOURCES[wc.source]["type"] == "blast_db" else []),
     output:
         sequences=f"{META}/{{source}}.sequences.tsv.gz",
         acc2taxid=f"{BUILD}/taxonomy/ncbi/{{source}}.acc2taxid.gz",
@@ -60,12 +62,15 @@ rule sequence_table:
         # Prokaryotes have no nucleus: their chromosomes are "chromosome".
         chromosome=lambda wc: ("chromosome" if SOURCES[wc.source].get("taxon", "").lower()
                                in ("bacteria", "archaea") else "nuclear"),
+        # BLAST-database sources: a taxID per sequence, not per genome
+        taxids=lambda wc: (f"--sequence-taxids {META}/{wc.source}.blast_db.passed.tsv.gz"
+                           if SOURCES[wc.source]["type"] == "blast_db" else ""),
     shell:
         """
         python3 src/annotation/sequence_table.py \
             --plan {input.plan} --selected {input.selected} \
             --genome-dir {DATA}/{wildcards.source}/genomes {params.reports} \
-            --chromosome-label {params.chromosome} \
+            --chromosome-label {params.chromosome} {params.taxids} \
             --sequences {output.sequences} --acc2taxid {output.acc2taxid} \
             --organelles {output.organelles} --log {output.log}
         """
