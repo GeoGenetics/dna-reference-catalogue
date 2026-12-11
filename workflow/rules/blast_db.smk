@@ -50,8 +50,10 @@ rule blast_db_update:
     shell:
         """
         mkdir -p {params.dir}
-        # taxdb: the taxonomy names blastdbcmd reports with each sequence
-        ( cd {params.dir} && update_blastdb --decompress --num_threads 8 {params.db} taxdb ) > {log} 2>&1
+        # taxdb: the taxonomy names blastdbcmd reports with each sequence.
+        # In the conda BLAST package the script is update_blastdb.pl.
+        ( cd {params.dir} && update_blastdb.pl --source ncbi --decompress --num_threads 8 \
+            {params.db} taxdb ) > {log} 2>&1
         cp $(ls {params.dir}/{params.db}-*metadata.json | head -1) {output.metadata}
         python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['last-updated'][:10])" \
             {output.metadata} > {output.date}
