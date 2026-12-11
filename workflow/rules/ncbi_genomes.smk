@@ -46,7 +46,9 @@ rule metadata_raw:
 rule filter_metadata:
     """STAGE 1: apply metadata filters to NCBI assembly metadata (before any download)."""
     input:
-        f"{META}/{{source}}.metadata_raw.jsonl.gz",
+        metadata=f"{META}/{{source}}.metadata_raw.jsonl.gz",
+        # taxIDs newer than the build's taxonomy are dropped (see ncbi.py)
+        nodes=f"{TAXDUMP}/nodes.dmp",
     output:
         passed=f"{META}/{{source}}.metadata_filters.passed.jsonl.gz",
         log=f"{META}/{{source}}.metadata_filters.log.tsv",
@@ -58,8 +60,9 @@ rule filter_metadata:
     shell:
         """
         python3 src/metadata_filters/ncbi.py \
-            --input {input} \
+            --input {input.metadata} \
             --filters {params.filters:q} \
+            --taxdump {TAXDUMP} \
             --output {output.passed} \
             --log {output.log} \
             --report {output.report}

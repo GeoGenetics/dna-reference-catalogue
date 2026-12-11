@@ -16,7 +16,7 @@ Sources so far are whole-genome assemblies from NCBI (RefSeq and GenBank) of euk
 | Step | What happens | Main outputs (`<data_dir>/builds/<version>/`) |
 |---|---|---|
 | 1. Metadata | Download assembly metadata from NCBI Datasets (no sequences) | `metadata/<source>.metadata_raw.jsonl.gz` |
-| 2. Metadata filters | Filter assemblies **before download**: eukaryotes as in v3 (status, notes, hybrids, N50, coverage, contigs, gaps); prokaryotes on NCBI's CheckM completeness and contamination | `metadata/<source>.metadata_filters.*` |
+| 2. Metadata filters | Filter assemblies **before download**: eukaryotes as in v3 (status, notes, hybrids, N50, coverage, contigs, gaps); prokaryotes on NCBI's CheckM completeness and contamination; for every source, the taxID must be in the build's taxonomy snapshot | `metadata/<source>.metadata_filters.*` |
 | 3. Best per species | Keep one assembly per species, preferring RefSeq | `metadata/<source>.best_per_species.tsv`, `species_lost.tsv` |
 | 4. Selection | Final genome list (optionally a small random subset for testing) | `metadata/<source>.selected.tsv` |
 | 5. Sequence filters | Download genomes, then apply a configurable chain of filters (remove gaps, minimum length) and report every change | `metadata/<source>.sequence_filters.*` |

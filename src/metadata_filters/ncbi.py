@@ -23,6 +23,13 @@ CheckM is NCBI's estimate of how complete a prokaryote genome is and how
 contaminated (genes from other organisms); an assembly without a CheckM
 estimate fails, since its quality is unknown.
 
+Always last, for every source (with --taxdump):
+  taxid_in_taxonomy         the assembly's taxID is in the build's taxonomy
+                            snapshot (directly or as a merged taxID)
+NCBI keeps adding taxIDs; an assembly can carry one that is newer than the
+taxdump downloaded for this build. Such an assembly could not be classified
+with the release's taxonomy, so it waits for the next release.
+
 Outputs
   --output   JSON-lines of assemblies that passed every filter
   --log      TSV: number of assemblies remaining after each filter
@@ -109,16 +116,36 @@ def build_filters(cfg):
     return [(name, test) for setting, name, test in available if setting in cfg]
 
 
+def taxonomy_filter(taxdump):
+    """(name, test): keep assemblies whose taxID is in this taxonomy snapshot."""
+    known = set()
+    with open(f"{taxdump}/nodes.dmp") as handle:
+        for line in handle:
+            known.add(int(line.split("\t|\t", 1)[0]))
+    with open(f"{taxdump}/merged.dmp") as handle:
+        for line in handle:
+            known.add(int(line.split("\t|\t", 1)[0]))
+
+    def taxid_in_taxonomy(r):
+        return int(r["organism"]["tax_id"]) in known
+
+    return ("taxid_in_taxonomy", taxid_in_taxonomy)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True)
     parser.add_argument("--filters", required=True, help="filter settings as JSON")
+    parser.add_argument("--taxdump", default="",
+                        help="taxdump folder: drop assemblies whose taxID it lacks")
     parser.add_argument("--output", required=True)
     parser.add_argument("--log", required=True)
     parser.add_argument("--report", required=True)
     args = parser.parse_args()
 
     filters = build_filters(json.loads(args.filters))
+    if args.taxdump:
+        filters.append(taxonomy_filter(args.taxdump))
     remaining = {name: 0 for name, _ in filters}
     total = 0
 

@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "metadata_filters"))
 
-from ncbi import build_filters  # noqa: E402
+from ncbi import build_filters, taxonomy_filter  # noqa: E402
 
 
 def assembly(**checkm):
@@ -62,3 +62,17 @@ def test_eukaryote_filters_unchanged():
 def test_unknown_setting_is_an_error():
     with pytest.raises(SystemExit, match="min_checkm_complete"):
         build_filters({"min_checkm_complete": 90})
+
+
+def test_taxid_must_be_in_taxonomy(tmp_path):
+    # Taxonomy snapshot knows 562 and the merged (old) taxID 999 -> 562.
+    (tmp_path / "nodes.dmp").write_text("1\t|\t1\t|\tno rank\t|\n562\t|\t1\t|\tspecies\t|\n")
+    (tmp_path / "merged.dmp").write_text("999\t|\t562\t|\n")
+    name, test = taxonomy_filter(tmp_path)
+    assert name == "taxid_in_taxonomy"
+    record = assembly()
+    assert test(record)                          # 562: known
+    record["organism"]["tax_id"] = 999
+    assert test(record)                          # merged: known
+    record["organism"]["tax_id"] = 3684163
+    assert not test(record)                      # newer than the snapshot
