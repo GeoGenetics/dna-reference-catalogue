@@ -8,7 +8,9 @@ taxonomy shared by all of them.
   taxonomy/                    the NCBI taxdump all taxIDs refer to
                                (nodes.dmp, names.dmp, merged.dmp, delnodes.dmp)
   <source>/
-    shards/                    bgzipped FASTA shards + .fai/.gzi indexes
+    shards/                    bgzipped FASTA shards + .fai/.gzi indexes (for alignment)
+    genomes/                   the same sequences, one file per genome:
+                               <accession>.fas.gz + .fai/.gzi
     acc2taxid.gz               sequence -> taxID
     sequences.tsv.gz           every sequence: genome, shard, taxID, organelle
     genomes.tsv                genomes in the catalogue (NCBI genome sources)
@@ -44,6 +46,7 @@ REPORTS = ["versions.tsv", "summary.tsv", "validation.tsv", "config.used.yaml"]
 # Per-source tables for users; "required" ones exist for every source type.
 TABLES = [("sequences.tsv.gz", True), ("genomes.tsv", False), ("assemblies.tsv.gz", False)]
 SHARD_SUFFIX = ".fas.gz"
+GENOME_SUFFIXES = (".fas.gz", ".fas.gz.fai", ".fas.gz.gzi")
 
 
 def fail(message):
@@ -126,7 +129,9 @@ def readme(version, sources, versions, summary, published):
         "## Contents",
         "",
         "- `taxonomy/` — the NCBI taxonomy (nodes, names, merged, delnodes) all taxIDs refer to",
-        "- `<source>/shards/` — bgzipped FASTA shards with `.fai`/`.gzi` indexes",
+        "- `<source>/shards/` — bgzipped FASTA shards with `.fai`/`.gzi` indexes, for alignment",
+        "- `<source>/genomes/` — the same sequences, one bgzipped and indexed FASTA per genome",
+        "  (`<accession>.fas.gz`), exactly as in the shards (after the sequence filters)",
         "- `<source>/acc2taxid.gz` — sequence accession -> taxID",
         "- `<source>/reference.yaml` — the source's entry for the classifier config"
         " (number of shards, shard path, acc2taxid, taxonomy)",
@@ -194,6 +199,17 @@ def main():
             fail(f"no shards found in {shard_dir}")
         for path in shards:
             link_or_copy(path, staging / name / "shards" / path.name)
+        # The genomes in the shards: those that passed the stage-2 checks.
+        checks = build / "metadata" / f"{name}.sequence_filters.genomes.tsv"
+        if not checks.exists():
+            fail(f"missing {checks}")
+        passed = [r["genome"] for r in read_tsv(checks) if r["status"] == "PASS"]
+        for genome in passed:
+            for suffix in GENOME_SUFFIXES:
+                path = data / name / "genomes" / f"{genome}{suffix}"
+                if not path.exists():
+                    fail(f"missing {path}")
+                link_or_copy(path, staging / name / "genomes" / path.name)
         link_or_copy(build / "taxonomy" / "ncbi" / f"{name}.acc2taxid.gz",
                      staging / name / "acc2taxid.gz")
         for suffix, required in TABLES:

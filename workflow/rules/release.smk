@@ -101,13 +101,14 @@ rule validate_release:
 #   snakemake publish --config 'catalogue={"version": "2027-06"}'
 # Writes <releases>/<version>/ (read-only) and points <releases>/latest at it.
 rule publish:
-    """Copy (hard-link) shards, acc2taxid, taxdump, tables and reports into a read-only release."""
+    """Copy (hard-link) shards, genomes, acc2taxid, taxdump, tables and reports into a read-only release."""
     localrule: True
     input:
         reports=[f"{RELEASE}/{name}" for name in
                  ("versions.tsv", "summary.tsv", "validation.tsv", "config.used.yaml")],
         acc2taxid=[f"{BUILD}/taxonomy/ncbi/{s}.acc2taxid.gz" for s in SOURCES],
         sequences=[f"{META}/{s}.sequences.tsv.gz" for s in SOURCES],
+        genome_checks=[f"{META}/{s}.sequence_filters.genomes.tsv" for s in SOURCES],
         genomes=[f"{META}/{s}.genomes.tsv" for s in NCBI_GENOME_SOURCES],
         taxdump=rules.taxdump.output,
     output:

@@ -19,6 +19,11 @@ def make_build(tmp_path, status="PASS", dirty="0"):
     for n in (1, 2):
         for suffix in (".fas.gz", ".fas.gz.fai", ".fas.gz.gzi", ".stats.tsv"):
             (shards / f"src1.{n}{suffix}").write_text(f"shard {n}{suffix}\n")
+    genomes = data / "src1" / "genomes"
+    genomes.mkdir(parents=True)
+    for genome in ("GCA_1.1", "GCA_2.1", "GCA_3.1"):  # GCA_3.1 failed stage 2
+        for suffix in (".fas.gz", ".fas.gz.fai", ".fas.gz.gzi", ".check.tsv"):
+            (genomes / f"{genome}{suffix}").write_text(genome + suffix + "\n")
     taxdump = build / "taxonomy" / "ncbi" / "taxdump"
     taxdump.mkdir(parents=True)
     for name in ("nodes.dmp", "names.dmp", "merged.dmp", "delnodes.dmp"):
@@ -28,6 +33,8 @@ def make_build(tmp_path, status="PASS", dirty="0"):
     (build / "metadata").mkdir()
     for suffix in ("sequences.tsv.gz", "genomes.tsv", "assemblies.tsv.gz"):
         (build / "metadata" / f"src1.{suffix}").write_text(suffix + "\n")
+    (build / "metadata" / "src1.sequence_filters.genomes.tsv").write_text(
+        "genome\tstatus\nGCA_1.1\tPASS\nGCA_2.1\tPASS\nGCA_3.1\tFAIL:min_bp\n")
     reports = build / "release"
     reports.mkdir()
     (reports / "validation.tsv").write_text(
@@ -64,8 +71,11 @@ def test_publishes_complete_read_only_release(tmp_path):
     assert sorted(p.name for p in (source / "shards").iterdir()) == sorted(
         f"src1.{n}{s}" for n in (1, 2) for s in (".fas.gz", ".fas.gz.fai", ".fas.gz.gzi", ".stats.tsv"))
     assert sorted(p.name for p in source.iterdir()) == [
-        "acc2taxid.gz", "assemblies.tsv.gz", "genomes.tsv", "reference.yaml",
+        "acc2taxid.gz", "assemblies.tsv.gz", "genomes", "genomes.tsv", "reference.yaml",
         "sequences.tsv.gz", "shards"]
+    # Only the genomes in the shards (passed stage 2), with their indexes.
+    assert sorted(p.name for p in (source / "genomes").iterdir()) == sorted(
+        f"{g}{s}" for g in ("GCA_1.1", "GCA_2.1") for s in (".fas.gz", ".fas.gz.fai", ".fas.gz.gzi"))
     assert (release / "taxonomy" / "nodes.dmp").exists()
     assert (release / "taxonomy" / "TAXDUMP_DATE").exists()
 

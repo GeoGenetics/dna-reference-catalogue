@@ -2,12 +2,13 @@
 
 A reproducible [Snakemake](https://snakemake.readthedocs.io) pipeline that builds a genomic reference catalogue for read-level taxonomic classification of environmental DNA (eDNA).
 
-Each release gives users four things:
+Each release gives users five things:
 
 1. **Shards**: the reference sequences, split into bgzipped and indexed FASTA files that fit the alignment program's limits
-2. **acc2taxid**: one table per source mapping every sequence to its NCBI taxID
-3. **taxdump**: the exact NCBI taxonomy snapshot those taxIDs refer to
-4. **Tables to look things up**: every genome with its taxID, lineage and NCBI statistics; every assembly NCBI offered, with why it is in the catalogue or not; and every sequence (see [Finding a genome](#finding-a-genome))
+2. **Genomes**: the same sequences, one bgzipped and indexed FASTA per genome, for any other use
+3. **acc2taxid**: one table per source mapping every sequence to its NCBI taxID
+4. **taxdump**: the exact NCBI taxonomy snapshot those taxIDs refer to
+5. **Tables to look things up**: every genome with its taxID, lineage and NCBI statistics; every assembly NCBI offered, with why it is in the catalogue or not; and every sequence (see [Finding a genome](#finding-a-genome))
 
 Sources so far are whole-genome assemblies from NCBI (RefSeq and GenBank) of eukaryotes (`wgs_eukaryota`), bacteria (`wgs_bacteria`) and archaea (`wgs_archaea`), each with its own metadata filters: the v3 filters for eukaryotes, NCBI's CheckM completeness and contamination for prokaryotes. Each source becomes a separate sub-catalogue with its own shards; all share one NCBI taxonomy. Further sources, including non-NCBI ones, are added as new source types.
 
@@ -106,7 +107,8 @@ A release contains:
 ├── README.md                     version, snapshot dates, pipeline commit, per-source numbers
 ├── taxonomy/                     nodes.dmp, names.dmp, merged.dmp, delnodes.dmp, TAXDUMP_DATE
 ├── <source>/                     one self-contained sub-catalogue per source
-│   ├── shards/                   <source>.<n>.fas.gz, .fai, .gzi
+│   ├── shards/                   <source>.<n>.fas.gz, .fai, .gzi  (for alignment)
+│   ├── genomes/                  <accession>.fas.gz, .fai, .gzi  (same sequences, per genome)
 │   ├── acc2taxid.gz
 │   ├── genomes.tsv  assemblies.tsv.gz  sequences.tsv.gz
 │   └── reference.yaml            entry for the classifier config (shards, acc2taxid, taxonomy)
