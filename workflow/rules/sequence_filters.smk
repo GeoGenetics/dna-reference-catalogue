@@ -78,7 +78,9 @@ rule sequence_filter_remove_gaps:
     conda:
         "../envs/seqtools.yaml"
     shell:
-        "seqkit seq --remove-gaps {input} -o {output}"
+        # Written under a temporary name and renamed when complete (here and
+        # below): a stopped run never leaves a cut-off file that looks finished.
+        "seqkit seq --remove-gaps {input} -o {output}.partial.gz && mv {output}.partial.gz {output}"
 
 
 rule sequence_filter_min_length:
@@ -93,7 +95,7 @@ rule sequence_filter_min_length:
     conda:
         "../envs/seqtools.yaml"
     shell:
-        "seqkit seq --min-len {params.min_length} {input} -o {output}"
+        "seqkit seq --min-len {params.min_length} {input} -o {output}.partial.gz && mv {output}.partial.gz {output}"
 
 
 # ------------------------------------------------------------ reports
@@ -155,7 +157,8 @@ rule finalize_genome:
         "../envs/seqtools.yaml"
     shell:
         """
-        seqkit seq --line-width 60 {input.fasta} | bgzip --compress-level 1 --threads {threads} > {output.fasta}
+        seqkit seq --line-width 60 {input.fasta} | bgzip --compress-level 1 --threads {threads} > {output.fasta}.partial
+        mv {output.fasta}.partial {output.fasta}
         if [ "$(seqkit fx2tab -n {output.fasta} | wc -l)" -gt 0 ]; then
             samtools faidx {output.fasta}
         else

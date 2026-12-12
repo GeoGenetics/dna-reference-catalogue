@@ -44,7 +44,10 @@ def main():
                 planned_seqs += 1
 
     written_bytes = written_seqs = 0
-    with open(args.output, "wb") as out, tempfile.TemporaryDirectory() as tmp:
+    # Written under a temporary name and renamed only when complete and
+    # checked: a stopped run never leaves a cut-off shard that looks finished.
+    partial = f"{args.output}.partial"
+    with open(partial, "wb") as out, tempfile.TemporaryDirectory() as tmp:
         bgzip = subprocess.Popen(["bgzip", "--threads", str(args.threads), "--compress-level", "1", "-c"],
                                  stdin=subprocess.PIPE, stdout=out)
         for genome in sorted(by_genome):
@@ -74,8 +77,9 @@ def main():
     if written_seqs >= args.max_sequences:
         problems.append(f"{written_seqs} sequences is not below the limit {args.max_sequences}")
     if problems:
-        os.remove(args.output)
+        os.remove(partial)
         sys.exit(f"shard {args.shard}: " + "; ".join(problems))
+    os.replace(partial, args.output)
 
     with open(args.stats, "w") as out:
         out.write("shard\tsequences\tfasta_bytes\tgenomes\n")
