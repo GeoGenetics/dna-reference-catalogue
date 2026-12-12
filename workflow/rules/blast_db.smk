@@ -44,6 +44,9 @@ rule blast_db_update:
         "../envs/blast.yaml"
     resources:
         ncbi_connections=1,
+    # Highest priority: the download takes hours, so it must start first,
+    # not wait for the genome downloads to free an NCBI connection.
+    priority: 50
     retries: 2
     log:
         f"{BUILD}/logs/{{source}}.blast_db_update.log",
@@ -54,7 +57,8 @@ rule blast_db_update:
         # In the conda BLAST package the script is update_blastdb.pl.
         ( cd {params.dir} && update_blastdb.pl --source ncbi --decompress --num_threads 8 \
             {params.db} taxdb ) > {log} 2>&1
-        cp $(ls {params.dir}/{params.db}-*metadata.json | head -1) {output.metadata}
+        # The database's own metadata (JSON): size, sequences, last-updated
+        cp {params.dir}/{params.db}.njs {output.metadata}
         python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['last-updated'][:10])" \
             {output.metadata} > {output.date}
         """
