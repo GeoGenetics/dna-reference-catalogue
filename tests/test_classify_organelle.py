@@ -40,3 +40,5 @@ def test_molecule_from_report():
     # Prokaryotes: chromosomes are not "nuclear"
     assert molecule_from_report("Chromosome", "chromosome") == "chromosome"
     assert molecule_from_report("Plasmid", "chromosome") == "plasmid"
+    # Viruses: their sequences are the genome (or its segments)
+    assert molecule_from_report("Chromosome", "genome") == "genome"

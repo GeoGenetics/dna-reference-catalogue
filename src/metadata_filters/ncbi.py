@@ -9,6 +9,8 @@ filter it failed.
 
   setting                   keeps an assembly if               missing value
   assembly_status           assembly_status equals it          fails
+  assembly_levels           assembly level is in the list      fails
+                            (e.g. [Complete Genome] for viruses)
   exclude_genome_notes      it has none of these genome notes  passes
   exclude_hybrids           organism name has no " x "         passes
   exclude_biosample_owners  BioSample owner not in the list    passes
@@ -57,6 +59,9 @@ def build_filters(cfg):
     def assembly_status(r):
         return r["assembly_info"].get("assembly_status") == cfg["assembly_status"]
 
+    def assembly_levels(r):
+        return r["assembly_info"].get("assembly_level") in cfg["assembly_levels"]
+
     def genome_notes(r):
         notes = r["assembly_info"].get("genome_notes", [])
         return not any(note in cfg["exclude_genome_notes"] for note in notes)
@@ -100,6 +105,7 @@ def build_filters(cfg):
     # (setting in config.yaml, filter name in the reports, test)
     available = [
         ("assembly_status", "assembly_status", assembly_status),
+        ("assembly_levels", "assembly_level", assembly_levels),
         ("exclude_genome_notes", "genome_notes", genome_notes),
         ("exclude_hybrids", "hybrid_species", hybrid_species),
         ("exclude_biosample_owners", "biosample_owner", biosample_owner),

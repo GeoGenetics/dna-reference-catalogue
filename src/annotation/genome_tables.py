@@ -83,8 +83,8 @@ def lineage(taxid, nodes, merged, names, cache):
     node = taxid
     while node in nodes:
         parent, rank = nodes[node]
-        if rank == "superkingdom":  # renamed "domain" by NCBI in 2025
-            rank = "domain"
+        if rank in ("superkingdom", "acellular root"):
+            rank = "domain"  # NCBI 2025: "domain" for cells, "acellular root" for Viruses
         if rank not in found:
             found[rank] = node
         if parent == node:

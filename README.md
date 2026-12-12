@@ -22,7 +22,7 @@ Each source becomes a separate **sub-catalogue** with its own shards, genomes, a
 | `wgs_bacteria` | `ncbi_genomes` | NCBI genome assemblies of bacteria, filtered on NCBI's CheckM estimates (≥ 90% complete, ≤ 5% contamination), one per species | built and validated (test builds) |
 | `wgs_archaea` | `ncbi_genomes` | as bacteria, for archaea | built and validated (test builds) |
 | `core_nt` | `blast_db` | NCBI's BLAST nucleotide database, exactly as in v3: sequences of Eukaryota and of "other entries" (vectors, synthetic constructs, environmental sequences), ≥ 20 bp, identical sequences of one taxon kept once, no PDB entries, and only for taxa **without** a genome in `wgs_eukaryota` (exact taxID match). Adds the genes and barcodes of organisms known only from them. | first test build running |
-| viruses | to come | one best genome per virus species from NCBI Virus (RefSeq first), to be decided | planned |
+| `wgs_viruses` | `ncbi_genomes` | NCBI genome assemblies of viruses (an assembly holds all segments of a segmented virus): complete genomes only, one per species, RefSeq preferred; minimum sequence length 100 bp. About 35,000 species, incl. ~17,000 tailed phages. | new, first test pending |
 | PhyloNorway | to come | the existing PhyloNorway reference, as in v3 | planned |
 
 v3's RefSeq mitochondrion and plastid sets are deliberately not included. A source type defines how a source's stage 1 works (what is downloaded and filtered); everything after it is shared by all sources.
@@ -62,7 +62,7 @@ Problems are caught as early as possible: for example, an assembly whose taxID i
 
 ### Organelles and other molecules
 
-Every sequence of a genome keeps the genome's taxID (in `core_nt`, every sequence has its own taxID). Its molecule type is taken from NCBI's sequence report (`nuclear` for eukaryotes, including linkage groups; `chromosome` for prokaryotes; `mitochondrion`, `plastid`, or NCBI's own value such as `plasmid`). The reports are fetched in batches of genomes, one NCBI request per batch (`sequence_report_batch_size`, default 200); genomes NCBI returns no report for are listed in each batch's `missing.txt` and counted in `sequences.log.tsv`. A sequence is labelled as an organelle from its FASTA header only when NCBI has no label for it. Organelle sequences stay in the shards and are also listed in `metadata/<source>.organelles.tsv`.
+Every sequence of a genome keeps the genome's taxID (in `core_nt`, every sequence has its own taxID). Its molecule type is taken from NCBI's sequence report (`nuclear` for eukaryotes, including linkage groups; `chromosome` for prokaryotes; `genome` for viruses; `mitochondrion`, `plastid`, or NCBI's own value such as `plasmid`). The reports are fetched in batches of genomes, one NCBI request per batch (`sequence_report_batch_size`, default 200); genomes NCBI returns no report for are listed in each batch's `missing.txt` and counted in `sequences.log.tsv`. A sequence is labelled as an organelle from its FASTA header only when NCBI has no label for it. Organelle sequences stay in the shards and are also listed in `metadata/<source>.organelles.tsv`.
 
 ## Quick start (local test)
 
@@ -268,7 +268,6 @@ tests/                    unit tests (pytest): pytest tests/ -q
 Next:
 
 - first SLURM test build; then the first full build of all genome sources;
-- viral source (after deciding which NCBI Virus genomes to take);
 - PhyloNorway (awaiting read access to its folder);
 - keep named hybrid species (e.g. *Fragaria x ananassa*) while still removing crosses (A x B)? to be decided;
 - drift tests between releases, and a regression test against v3's selection;

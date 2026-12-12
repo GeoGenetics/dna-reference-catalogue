@@ -3,9 +3,10 @@
 For every sequence in the source's shards:
   * its genome, shard, length, taxID and species taxID
   * its molecule: where NCBI's sequence report places it
-      nuclear | chromosome | mitochondrion | plastid | other NCBI value | unknown
+      nuclear | chromosome | genome | mitochondrion | plastid | other NCBI value | unknown
     ("nuclear" for eukaryotes, "chromosome" for prokaryotes, which have no
-    nucleus; "unknown" = no sequence report, e.g. a non-NCBI source)
+    nucleus, "genome" for viruses; "unknown" = no sequence report, e.g. a
+    non-NCBI source)
   * whether it is an organelle, and how we know:
       ncbi   = labelled in NCBI's sequence report
       header = no NCBI label for the sequence (molecule "unknown"), but the

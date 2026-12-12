@@ -130,6 +130,32 @@ sources:
       min_sequences: 1
       min_bp: 1
 
+  # Viruses: NCBI genome assemblies, like the other genome sources. An
+  # assembly groups all segments of a segmented virus (influenza, ...).
+  # Checked Dec 2026: ~35,700 virus species have an assembly, ~35,200 of them
+  # a complete genome (incl. ~17,300 tailed-phage species, 93% of those with a
+  # complete genome in NCBI Virus). No CheckM for viruses: only complete
+  # genomes are kept; one per species, RefSeq preferred.
+  wgs_viruses:
+    type: ncbi_genomes
+    taxon: viruses
+    exclude_atypical: true
+    assembly_version: latest
+    sequence_report_batch_size: 1000
+    metadata_filters:
+      assembly_status: current
+      assembly_levels: [Complete Genome]
+    select_best:
+      rank: species
+      prefer_refseq: true
+    sequence_filters:
+      - filter: remove_gaps
+      - filter: min_length        # small viruses, segments and satellites
+        min_length: 100           # are well below 1 kb
+    genome_check:
+      min_sequences: 1
+      min_bp: 1
+
   # NCBI's BLAST nucleotide database core_nt, exactly as in v3: sequences of
   # Eukaryota (2759) and "other entries" (2787854: vectors, synthetic
   # constructs, environmental sequences ...), only for taxa WITHOUT a genome

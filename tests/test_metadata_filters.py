@@ -76,3 +76,12 @@ def test_taxid_must_be_in_taxonomy(tmp_path):
     assert test(record)                          # merged: known
     record["organism"]["tax_id"] = 3684163
     assert not test(record)                      # newer than the snapshot
+
+
+def test_assembly_levels():
+    cfg = {"assembly_levels": ["Complete Genome"]}
+    record = assembly()
+    record["assembly_info"]["assembly_level"] = "Complete Genome"
+    assert first_failure(cfg, record) == "PASS"
+    record["assembly_info"]["assembly_level"] = "Contig"
+    assert first_failure(cfg, record) == "assembly_level"

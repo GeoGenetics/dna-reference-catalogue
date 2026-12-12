@@ -60,8 +60,11 @@ rule sequence_table:
         reports=lambda wc: (f"--report-dir {DATA}/{wc.source}/sequence_reports"
                             if SOURCES[wc.source]["type"] == "ncbi_genomes" else ""),
         # Prokaryotes have no nucleus: their chromosomes are "chromosome".
-        chromosome=lambda wc: ("chromosome" if SOURCES[wc.source].get("taxon", "").lower()
-                               in ("bacteria", "archaea") else "nuclear"),
+        # Label for chromosomes in NCBI's sequence reports: prokaryotes have no
+        # nucleus; a virus's sequences are its genome (or its segments).
+        chromosome=lambda wc: {"bacteria": "chromosome", "archaea": "chromosome",
+                               "viruses": "genome"}.get(
+                                   SOURCES[wc.source].get("taxon", "").lower(), "nuclear"),
         # BLAST-database sources: a taxID per sequence, not per genome
         taxids=lambda wc: (f"--sequence-taxids {META}/{wc.source}.blast_db.passed.tsv.gz"
                            if SOURCES[wc.source]["type"] == "blast_db" else ""),
