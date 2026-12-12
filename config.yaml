@@ -144,7 +144,7 @@ sources:
     sequence_report_batch_size: 1000
     metadata_filters:
       assembly_status: current
-      assembly_levels: [Complete Genome]
+    assembly_levels: [Complete Genome, Chromosome]
     select_best:
       rank: species
       prefer_refseq: true
