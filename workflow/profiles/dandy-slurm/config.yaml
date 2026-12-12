@@ -7,12 +7,13 @@
 # Needs the SLURM plugin in the snakemake environment, once:
 #   conda install -n snakemake -c conda-forge -c bioconda snakemake-executor-plugin-slurm
 #
-# Steps that talk to NCBI or are tiny run on the sandbox node itself
-# (`localrules` in the Snakefile): downloads gain nothing from the cluster,
-# and a short job would spend longer in the queue than running.
+# Steps that talk to NCBI, and the many small per-genome steps, run on the
+# sandbox node itself (`localrules` in the Snakefile). SLURM gets the steps
+# where parallel nodes help: shards, core_nt chunks, and the big single steps
+# (metadata filters, sequence and genome tables, validation).
 executor: slurm
 jobs: 200                # SLURM jobs submitted or running at the same time
-local-cores: 16          # cores for the local steps on the sandbox node
+local-cores: 64          # cores for the local steps on the sandbox node
 use-conda: true
 configfiles:
   - workflow/config/hpc.yaml
@@ -32,9 +33,9 @@ rerun-triggers:
   - mtime
   - input
 
-# Per-genome steps are many small jobs: submit them as SLURM job arrays
-# (one sbatch call for many jobs), which is much lighter for the scheduler.
-slurm-array-jobs: "sequence_filter_remove_gaps,sequence_filter_min_length,sequence_filter_report,finalize_genome,genome_headers,build_shard,blast_db_extract"
+# No SLURM job arrays: with plugin 2.8.0 on dandy, array tasks did not run
+# their jobs ("--slurm-jobstep-array-execs: command not found") yet reported
+# success. Each SLURM job is one Snakemake job.
 slurm-logdir: .snakemake/slurm_logs
 
 # Every job: account, partition, and default time (minutes) and memory (MB).

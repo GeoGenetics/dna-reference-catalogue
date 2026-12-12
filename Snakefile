@@ -35,8 +35,9 @@ BLAST_DB_SOURCES = [
 
 # Steps run on the machine where Snakemake runs, never as cluster jobs (only
 # matters with an executor such as SLURM): they talk to NCBI, whose
-# connections are limited (resource ncbi_connections), or are too small to be
-# worth a place in the queue.
+# connections are limited (resource ncbi_connections), or they are small and
+# many - the per-genome steps would be hundreds of thousands of SLURM jobs in
+# a full build, each waiting longer in the queue than it runs.
 localrules:
     taxdump,
     metadata_raw,
@@ -44,6 +45,11 @@ localrules:
     sequence_reports_batch,
     blast_db_update,
     blast_db_metadata_raw,
+    sequence_filter_remove_gaps,
+    sequence_filter_min_length,
+    sequence_filter_report,
+    finalize_genome,
+    genome_headers,
     release_config,
     release_versions,
     release_summary,
