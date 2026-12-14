@@ -105,6 +105,9 @@ def main():
                     break
                 counts[name] += 1
             else:
+                # A merged taxID is replaced by the taxID it was merged into:
+                # the release's taxonomy only knows the current one.
+                taxid = str(merged.get(int(taxid), int(taxid)))
                 if taxid not in species_cache:
                     species = ancestor_at_rank(int(taxid), "species", nodes, merged)
                     species_cache[taxid] = "" if species is None else str(species)

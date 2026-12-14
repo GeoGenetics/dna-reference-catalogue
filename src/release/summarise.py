@@ -57,6 +57,17 @@ def main():
             for name, value in steps[1:]:
                 add(source, "2 metadata filters", f"after_{name}", value)
 
+        if kind == "fasta_archive":
+            add(source, "1 metadata", "snapshot_date", (meta / f"{source}.METADATA_DATE").read_text().strip())
+            log = two_columns(meta / f"{source}.metadata_filters.log.tsv")
+            add(source, "2 taxIDs", "sequences_in", log["input"])
+            for name in ("has_taxid", "taxid_in_taxonomy", "subset"):
+                if name in log:
+                    add(source, "2 taxIDs", f"after_{name}", log[name])
+            for name in ("genomes_in", "genomes_without_sequences_kept",
+                         "genomes_with_several_taxids"):
+                add(source, "2 taxIDs", name, log[name])
+
         add(source, "4 selection", "genomes_selected", len(table(meta / f"{source}.selected.tsv")))
 
         stage2 = two_columns(meta / f"{source}.sequence_filters.log.tsv")

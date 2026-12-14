@@ -29,13 +29,15 @@ rule sequence_table:
         plan=f"{META}/{{source}}.shards.plan.tsv.gz",
         selected=f"{META}/{{source}}.selected.tsv",
         genomes=annotation_inputs,
-        sequence_taxids=lambda wc: ([f"{META}/{wc.source}.blast_db.passed.tsv.gz"]
-                                    if SOURCES[wc.source]["type"] == "blast_db" else []),
+        sequence_taxids=lambda wc: [f for f in [sequence_taxids_file(wc.source)] if f],
     output:
         sequences=f"{META}/{{source}}.sequences.tsv.gz",
         acc2taxid=f"{BUILD}/taxonomy/ncbi/{{source}}.acc2taxid.gz",
         organelles=f"{META}/{{source}}.organelles.tsv",
         log=f"{META}/{{source}}.sequences.log.tsv",
+    resources:
+        mem_mb=lambda wc: large_step(wc.source, "mem_mb", 128000),
+        runtime=lambda wc: large_step(wc.source, "runtime", 240),
     params:
         reports=lambda wc: (f"--report-dir {DATA}/{wc.source}/sequence_reports"
                             if SOURCES[wc.source]["type"] == "ncbi_genomes" else ""),
@@ -45,9 +47,9 @@ rule sequence_table:
         chromosome=lambda wc: {"bacteria": "chromosome", "archaea": "chromosome",
                                "viruses": "genome"}.get(
                                    SOURCES[wc.source].get("taxon", "").lower(), "nuclear"),
-        # BLAST-database sources: a taxID per sequence, not per genome
-        taxids=lambda wc: (f"--sequence-taxids {META}/{wc.source}.blast_db.passed.tsv.gz"
-                           if SOURCES[wc.source]["type"] == "blast_db" else ""),
+        # BLAST-database and FASTA-archive sources: a taxID per sequence
+        taxids=lambda wc: (f"--sequence-taxids {sequence_taxids_file(wc.source)}"
+                           if sequence_taxids_file(wc.source) else ""),
     shell:
         """
         python3 src/annotation/sequence_table.py \

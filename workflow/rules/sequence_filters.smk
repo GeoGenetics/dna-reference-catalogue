@@ -30,7 +30,18 @@ def batch_raw_inputs(wildcards):
     source, batch = wildcards.source, int(wildcards.batch)
     if SOURCES[source]["type"] == "ncbi_genomes":
         return [f"{DATA}/{source}/batches/{batch}.downloaded.tsv"]
+    if SOURCES[source]["type"] == "fasta_archive":
+        return [f"{fasta_archive_dir(source)}/genomes.tsv"]
     return [raw_genome(source, g) for g in batch_genomes(source, batch)]
+
+
+def batch_filters(source):
+    """The source's filter steps; for fasta_archive, first remove the sequences
+    stage 1 found no valid taxID for (exclude_ids)."""
+    steps = list(SOURCES[source]["sequence_filters"])
+    if SOURCES[source]["type"] == "fasta_archive":
+        steps = [{"filter": "exclude_ids", "dir": f"{DATA}/{source}/excluded_ids"}] + steps
+    return steps
 
 
 rule filter_batch:
@@ -46,7 +57,7 @@ rule filter_batch:
     params:
         size=lambda wc: genome_batch_size(wc.source),
         raw=lambda wc: raw_genome(wc.source, "{genome}"),
-        filters=lambda wc: json.dumps(SOURCES[wc.source]["sequence_filters"]),
+        filters=lambda wc: json.dumps(batch_filters(wc.source)),
         min_sequences=lambda wc: SOURCES[wc.source]["genome_check"]["min_sequences"],
         min_bp=lambda wc: SOURCES[wc.source]["genome_check"]["min_bp"],
         line_width=config["shards"]["line_width"],
@@ -83,8 +94,10 @@ rule sequence_filters_source_report:
         steps=f"{META}/{{source}}.sequence_filters.steps.tsv",
         affected=f"{META}/{{source}}.sequence_filters.affected.tsv.gz",
         log=f"{META}/{{source}}.sequence_filters.log.tsv",
+    resources:
+        mem_mb=lambda wc: large_step(wc.source, "mem_mb", 16000),
     params:
-        steps=lambda wc: ",".join(filter_steps(wc.source)),
+        steps=lambda wc: ",".join(f["filter"] for f in batch_filters(wc.source)),
     shell:
         """
         python3 src/sequence_filters/aggregate.py \

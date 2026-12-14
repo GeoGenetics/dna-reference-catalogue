@@ -28,7 +28,7 @@ rule release_versions:
     input:
         taxdump_date=f"{TAXDUMP}/TAXDUMP_DATE",
         metadata_dates=[f"{META}/{s}.METADATA_DATE"
-                        for s in NCBI_GENOME_SOURCES + BLAST_DB_SOURCES],
+                        for s in NCBI_GENOME_SOURCES + BLAST_DB_SOURCES + FASTA_ARCHIVE_SOURCES],
     output:
         f"{RELEASE}/versions.tsv",
     params:

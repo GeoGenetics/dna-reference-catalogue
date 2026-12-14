@@ -45,7 +45,11 @@ default-resources:
   runtime: 60
   mem_mb: 4000
 
-# Steps that need more. Sizes are generous first estimates for full builds
+# Steps that need more. The steps that hold all of ONE source's sequences
+# (plan_shards, check_shards, sequence_table, sequence_filters_source_report)
+# take their memory and time from the source's `large_steps` in config.yaml,
+# so only a very large source (PhyloNorway) asks for a large node.
+# Sizes are generous first estimates for full builds
 # (bacteria: >1 million assemblies; core_nt: tens of millions of sequences);
 # the run's SLURM logs show what each step really used.
 set-resources:
@@ -56,14 +60,9 @@ set-resources:
     mem_mb: 16000
   select_best:
     mem_mb: 32000
-  plan_shards:
-    mem_mb: 32000
   build_shard:
     runtime: 240
     mem_mb: 16000
-  sequence_table:
-    runtime: 240
-    mem_mb: 128000
   genome_tables:
     runtime: 120
     mem_mb: 64000
@@ -73,8 +72,12 @@ set-resources:
   blast_db_extract:
     runtime: 120
     mem_mb: 8000
-  sequence_filters_source_report:
-    mem_mb: 16000
-  validate_release:
-    runtime: 120
-    mem_mb: 16000
+  validate_release:      # all sources' sequence IDs at once
+    runtime: 480
+    mem_mb: 256000
+  fasta_archive_unpack:  # one pass over the archive (PhyloNorway: 34 GB)
+    runtime: 1440
+    mem_mb: 8000
+  fasta_archive_select:  # sorts all sequence IDs on disk; buffer = half of this
+    runtime: 720
+    mem_mb: 128000

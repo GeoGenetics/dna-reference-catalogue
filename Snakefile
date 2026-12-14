@@ -35,6 +35,9 @@ NCBI_GENOME_SOURCES = [
 BLAST_DB_SOURCES = [
     name for name, src in SOURCES.items() if src["type"] == "blast_db"
 ]
+FASTA_ARCHIVE_SOURCES = [
+    name for name, src in SOURCES.items() if src["type"] == "fasta_archive"
+]
 
 # Settings each source type understands. A misspelled or misplaced setting
 # (e.g. a metadata filter one level too far left) would otherwise be ignored
@@ -43,9 +46,13 @@ KNOWN_SETTINGS = {
     "ncbi_genomes": {"type", "taxon", "exclude_atypical", "assembly_version",
                      "sequence_report_batch_size", "genome_batch_size",
                      "metadata_filters", "select_best", "sequence_filters",
-                     "genome_check"},
+                     "genome_check", "large_steps"},
     "blast_db": {"type", "database", "taxids", "metadata_filters", "chunk_size",
-                 "genome_batch_size", "sequence_filters", "genome_check"},
+                 "genome_batch_size", "sequence_filters", "genome_check",
+                 "large_steps"},
+    "fasta_archive": {"type", "description", "archive", "archive_md5", "acc2taxid",
+                      "taxid_fixes", "genome_batch_size", "sequence_filters",
+                      "genome_check", "large_steps"},
 }
 for _name, _source in SOURCES.items():
     if _source.get("type") not in KNOWN_SETTINGS:
@@ -54,6 +61,25 @@ for _name, _source in SOURCES.items():
     if _unknown:
         raise ValueError(f"source {_name}: unknown setting(s) {', '.join(_unknown)} "
                          f"(check spelling and indentation in the config)")
+
+# Files of local sources (fasta_archive) are given relative to `input_dir`,
+# set per machine in workflow/config/local.yaml: the repository is public
+# and holds no paths of the cluster.
+INPUT_DIR = config["catalogue"].get("input_dir", "")
+for _name in FASTA_ARCHIVE_SOURCES:
+    for _key in ("archive", "acc2taxid", "taxid_fixes"):
+        _value = SOURCES[_name].get(_key)
+        if _value and not os.path.isabs(_value):
+            if not INPUT_DIR:
+                raise ValueError(f"source {_name}: {_key} is a relative path; set "
+                                 f"catalogue: input_dir in workflow/config/local.yaml")
+            SOURCES[_name][_key] = os.path.join(INPUT_DIR, _value)
+
+
+def large_step(source, resource, default):
+    """Memory or time of the steps that hold all of a source's sequences
+    (shard plan and check, sequence table): `large_steps` of the source."""
+    return int(SOURCES[source].get("large_steps", {}).get(resource, default))
 
 # Steps run on the machine where Snakemake runs, never as cluster jobs (only
 # matters with an executor such as SLURM): they talk to NCBI, whose
@@ -74,6 +100,7 @@ localrules:
 include: "workflow/rules/taxonomy.smk"
 include: "workflow/rules/ncbi_genomes.smk"
 include: "workflow/rules/blast_db.smk"
+include: "workflow/rules/fasta_archive.smk"
 include: "workflow/rules/sequence_filters.smk"
 include: "workflow/rules/shards.smk"
 include: "workflow/rules/annotation.smk"
@@ -86,6 +113,8 @@ def genomes_of(source):
         return selected_accessions(source)
     if SOURCES[source]["type"] == "blast_db":
         return blast_db_chunks(source)
+    if SOURCES[source]["type"] == "fasta_archive":
+        return fasta_archive_genomes(source)
     raise ValueError(f"unknown source type for {source}")
 
 
@@ -98,7 +127,19 @@ def raw_genome(source, genome):
     """
     if SOURCES[source]["type"] == "ncbi_genomes":
         return f"{NCBI_CACHE}/{genome}.fna.gz"
+    if SOURCES[source]["type"] == "fasta_archive":
+        return f"{fasta_archive_dir(source)}/genomes/{genome}.fna.gz"
     return f"{DATA}/{source}/raw/{genome}.fna.gz"
+
+
+def sequence_taxids_file(source):
+    """Sources whose sequences each have their own taxID: the table giving it."""
+    kind = SOURCES[source]["type"]
+    if kind == "blast_db":
+        return f"{META}/{source}.blast_db.passed.tsv.gz"
+    if kind == "fasta_archive":
+        return f"{META}/{source}.fasta_archive.passed.tsv.gz"
+    return None
 
 
 # Batches of genomes (src/batches.py): the unit of work of the downloads and

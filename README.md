@@ -21,11 +21,13 @@ Each source becomes a separate **sub-catalogue** with its own shards, genomes, a
 | `wgs_eukaryota` | `ncbi_genomes` | NCBI genome assemblies (RefSeq and GenBank) of eukaryotes, filtered as in v3, one per species | built and validated |
 | `wgs_bacteria` | `ncbi_genomes` | NCBI genome assemblies of bacteria, filtered on NCBI's CheckM estimates (≥ 90% complete, ≤ 5% contamination), one per species | built and validated (test builds) |
 | `wgs_archaea` | `ncbi_genomes` | as bacteria, for archaea | built and validated (test builds) |
-| `core_nt` | `blast_db` | NCBI's BLAST nucleotide database, exactly as in v3: sequences of Eukaryota and of "other entries" (vectors, synthetic constructs, environmental sequences), ≥ 20 bp, identical sequences of one taxon kept once, no PDB entries, and only for taxa **without** a genome in `wgs_eukaryota` (exact taxID match). Adds the genes and barcodes of organisms known only from them. | first test build running |
-| `wgs_viruses` | `ncbi_genomes` | NCBI genome assemblies of viruses (an assembly holds all segments of a segmented virus): complete genomes only, one per species, RefSeq preferred; minimum sequence length 100 bp. About 35,000 species, incl. ~17,000 tailed phages. | new, first test pending |
-| PhyloNorway | to come | the existing PhyloNorway reference, as in v3 | planned |
+| `core_nt` | `blast_db` | NCBI's BLAST nucleotide database, exactly as in v3: sequences of Eukaryota and of "other entries" (vectors, synthetic constructs, environmental sequences), ≥ 20 bp, identical sequences of one taxon kept once, no PDB entries, and only for taxa **without** a genome in `wgs_eukaryota` (exact taxID match). Adds the genes and barcodes of organisms known only from them. | built and validated (test builds) |
+| `wgs_viruses` | `ncbi_genomes` | NCBI genome assemblies of viruses (an assembly holds all segments of a segmented virus): complete genomes only, one per species, RefSeq preferred; minimum sequence length 100 bp. About 35,000 species, incl. ~17,000 tailed phages. | built and validated (test builds) |
+| `phylonorway` | `fasta_archive` | PhyloNorway plant genome skims, one assembly per sample, with an acc2taxid of NCBI taxIDs; a newer assembly (May 2026, ~206 million sequences) than v3's, **not decontaminated** (v3's was); minimum 200 bp as in v3 | new, first test pending |
 
 v3's RefSeq mitochondrion and plastid sets are deliberately not included. A source type defines how a source's stage 1 works (what is downloaded and filtered); everything after it is shared by all sources.
+
+**`fasta_archive` sources** (PhyloNorway) come as a tar.gz of FASTA files, often split into parts, plus an acc2taxid. Stage 1 checks the archive's MD5, unpacks it once into the cache (one FASTA per sample, a new archive version gets a new folder), and gives every sequence its taxID: optional corrections (`taxid_fixes`, as v3's `phylo_norway.fix.tsv`), merged taxIDs replaced by the current ones, and sequences without a taxID in the build's taxonomy removed (the first stage-2 step, `exclude_ids`, so every removal is reported); `metadata/<source>.taxid_changes.tsv` lists every change. Their file paths in `config.yaml` are relative to `catalogue.input_dir`, set in `workflow/config/local.yaml`.
 
 ## Pipeline
 
@@ -101,7 +103,7 @@ column -t -s $'\t' catalogue/builds/dev/release/validation.tsv
 |---|---|---|
 | `config.yaml` | Sources, filters, shard limits, test subset | yes |
 | `workflow/config/hpc.yaml` | Overrides for a full build (real shard limits, no subset) | yes |
-| `workflow/config/local.yaml` | Machine-specific settings, e.g. `data_dir` on the cluster. Read automatically if present. See `local.example.yaml` | **no** |
+| `workflow/config/local.yaml` | Machine-specific settings, e.g. `data_dir` and `input_dir` on the cluster. Read automatically if present. See `local.example.yaml` | **no** |
 | `workflow/profiles/local/` | How Snakemake runs on a workstation (test subset) | yes |
 | `workflow/profiles/dandy/` | Full builds on a dandy sandbox node (includes `hpc.yaml`) | yes |
 | `workflow/profiles/dandy-slurm/` | Full builds with the jobs on dandy's SLURM cluster (account `caeg`); NCBI downloads and tiny steps stay on the node where Snakemake runs. Needs `snakemake-executor-plugin-slurm`. | yes |
@@ -261,6 +263,7 @@ workflow/profiles/        Snakemake profiles (how to run)
 workflow/config/          configuration overrides
 src/                      Python scripts called by the rules
   metadata_filters/       stage 1 filters per source type (ncbi.py, blast_db.py)
+  fasta_archive/          stage 1 of fasta_archive sources: unpack.py, select.py
   sequence_filters/       stage 2: run_batch.py (filters a batch of genomes), reports, checks
   batches.py              which genomes are in which batch
   shards/                 shard planning and writing
@@ -279,7 +282,7 @@ tests/                    unit tests (pytest): pytest tests/ -q
 Next:
 
 - the first full build of all sources;
-- PhyloNorway (awaiting read access to its folder);
+- the first build with PhyloNorway, and its decontamination (in development, GeoGenetics/contam-bench);
 - keep named hybrid species (e.g. *Fragaria x ananassa*) while still removing crosses (A x B)? to be decided;
 - drift tests between releases, and a regression test against v3's selection;
 - DRAGEN hash tables per shard.

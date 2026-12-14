@@ -181,3 +181,27 @@ sources:
     genome_check:
       min_sequences: 1
       min_bp: 1
+
+  # PhyloNorway: plant genome skims, one assembly per sample (sequencing run),
+  # with an acc2taxid of NCBI taxIDs. In v3 too, but this is a newer assembly
+  # (MEGAHIT, May 2026); NOT decontaminated (v3's was). Files are relative to
+  # input_dir (workflow/config/local.yaml); the archive is checked against
+  # its MD5 (phylo_upload_md5.txt) before use.
+  phylonorway:
+    type: fasta_archive
+    archive: phyloDB/phyloNorway_fasta_4G_parts/phyloNorway_fasta.tar.gz.part_*
+    archive_md5: 50be8d0ba56f63d63d162f1f4eedf7dc
+    acc2taxid: phyloDB/phyloNorway_acc.gz
+    genome_batch_size: 50
+    # v3's PhyloNorway had no sequence below 200 bp; the same minimum here.
+    sequence_filters:
+      - filter: remove_gaps
+      - filter: min_length
+        min_length: 200
+    genome_check:
+      min_sequences: 1
+      min_bp: 1
+    # ~200 million sequences: the steps that hold them all need a large node.
+    large_steps:
+      mem_mb: 600000
+      runtime: 1440

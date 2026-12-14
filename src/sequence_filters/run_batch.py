@@ -34,12 +34,22 @@ sys.path.insert(0, str(HERE.parent))
 from batches import batch_slice, read_genomes  # noqa: E402
 
 
-# filter name -> command (without input and output) from its config settings
+def exclude_ids(settings, genome):
+    """Remove the sequences listed in <dir>/<genome>.txt (fasta_archive sources:
+    no valid taxID). An empty list: copy unchanged."""
+    path = Path(settings["dir"]) / f"{genome}.txt"
+    if path.stat().st_size == 0:
+        return ["seqkit", "seq"]
+    return ["seqkit", "grep", "--invert-match", "--pattern-file", str(path)]
+
+
+# filter name -> command (without input and output), from its config settings
 FILTERS = {
     # Remove gap characters ('-', '.') from sequences (as in run.sh). Ns are kept.
-    "remove_gaps": lambda settings: ["seqkit", "seq", "--remove-gaps"],
+    "remove_gaps": lambda settings, genome: ["seqkit", "seq", "--remove-gaps"],
     # Remove sequences shorter than `min_length` (run.sh: 1000 bp).
-    "min_length": lambda settings: ["seqkit", "seq", "--min-len", str(settings["min_length"])],
+    "min_length": lambda settings, genome: ["seqkit", "seq", "--min-len", str(settings["min_length"])],
+    "exclude_ids": exclude_ids,
 }
 
 
@@ -88,7 +98,7 @@ def process(genome, args, filters):
         prefix = steps_dir / f"{number}.{name}"
         output = Path(f"{prefix}.fna.gz")
         # Written under a temporary name and renamed when complete.
-        run(FILTERS[name](settings) + [str(previous), "-o", f"{output}.partial.gz"])
+        run(FILTERS[name](settings, genome) + [str(previous), "-o", f"{output}.partial.gz"])
         os.replace(f"{output}.partial.gz", output)
         step_files.append(output)
 

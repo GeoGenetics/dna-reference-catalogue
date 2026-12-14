@@ -40,6 +40,9 @@ checkpoint plan_shards:
     output:
         plan=f"{META}/{{source}}.shards.plan.tsv.gz",
         shards=f"{META}/{{source}}.shards.tsv",
+    resources:
+        mem_mb=lambda wc: large_step(wc.source, "mem_mb", 32000),
+        runtime=lambda wc: large_step(wc.source, "runtime", 60),
     params:
         max_bytes=MAX_BYTES,
         max_sequences=config["shards"]["max_sequences"],
@@ -101,6 +104,9 @@ rule check_shards:
         files=all_shard_files,
     output:
         f"{META}/{{source}}.shards.summary.tsv",
+    resources:
+        mem_mb=lambda wc: large_step(wc.source, "mem_mb", 4000),
+        runtime=lambda wc: large_step(wc.source, "runtime", 60),
     params:
         max_bytes=MAX_BYTES,
         max_sequences=config["shards"]["max_sequences"],

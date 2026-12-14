@@ -6,3 +6,6 @@ catalogue:
   #   <data_dir>/cache/              raw downloads, reused by later builds
   #   <data_dir>/releases/           published releases for users
   data_dir: /path/to/large/storage/dna-reference-catalogue
+  # Folder of local source files (type fasta_archive, e.g. PhyloNorway):
+  # their paths in config.yaml are relative to it.
+  input_dir: /path/to/source/files

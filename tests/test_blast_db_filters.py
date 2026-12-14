@@ -95,3 +95,11 @@ def test_subset_is_reproducible(tmp_path):
     second, _ = run(tmp_path, rows, V3, subset=5)
     assert len(first) == 5 and first == second
     assert log["subset"] == "5"
+
+
+def test_merged_taxid_is_replaced_by_current_one(tmp_path):
+    # 99 was merged into 13: kept, under 13 (the release's taxonomy has no 99).
+    rows = [("A1.1", "gb|A1.1|", 500, "H1", 99)]
+    passed, _ = run(tmp_path, rows, V3)
+    assert passed[0]["taxid"] == "13"
+    assert passed[0]["species_taxid"] == "13"
