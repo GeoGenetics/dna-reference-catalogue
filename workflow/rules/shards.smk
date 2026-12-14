@@ -15,12 +15,8 @@ MAX_BYTES = int(config["shards"]["max_fasta_gb"] * 1e9)
 
 
 def pass_genome_files(wildcards):
-    """The final FASTA and indexes of every genome of the source."""
-    files = []
-    for genome in genomes_of(wildcards.source):
-        prefix = f"{DATA}/{wildcards.source}/genomes/{genome}.fas.gz"
-        files += [prefix, f"{prefix}.fai", f"{prefix}.gzi"]
-    return files
+    """All genomes of the source final and indexed: every stage-2 batch done."""
+    return batch_done_files(wildcards.source)
 
 
 def shard_numbers(source):

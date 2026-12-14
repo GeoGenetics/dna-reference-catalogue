@@ -3,6 +3,9 @@ import json
 import os
 import sys
 
+sys.path.insert(0, os.path.join(workflow.basedir, "src"))
+from batches import batch_slice, n_batches  # noqa: E402
+
 configfile: "config.yaml"
 
 # Machine-specific settings (e.g. data_dir on the cluster). Not in Git:
@@ -33,23 +36,35 @@ BLAST_DB_SOURCES = [
     name for name, src in SOURCES.items() if src["type"] == "blast_db"
 ]
 
+# Settings each source type understands. A misspelled or misplaced setting
+# (e.g. a metadata filter one level too far left) would otherwise be ignored
+# without a word, so the run stops instead.
+KNOWN_SETTINGS = {
+    "ncbi_genomes": {"type", "taxon", "exclude_atypical", "assembly_version",
+                     "sequence_report_batch_size", "genome_batch_size",
+                     "metadata_filters", "select_best", "sequence_filters",
+                     "genome_check"},
+    "blast_db": {"type", "database", "taxids", "metadata_filters", "chunk_size",
+                 "genome_batch_size", "sequence_filters", "genome_check"},
+}
+for _name, _source in SOURCES.items():
+    if _source.get("type") not in KNOWN_SETTINGS:
+        raise ValueError(f"source {_name}: unknown type {_source.get('type')!r}")
+    _unknown = sorted(set(_source) - KNOWN_SETTINGS[_source["type"]])
+    if _unknown:
+        raise ValueError(f"source {_name}: unknown setting(s) {', '.join(_unknown)} "
+                         f"(check spelling and indentation in the config)")
+
 # Steps run on the machine where Snakemake runs, never as cluster jobs (only
 # matters with an executor such as SLURM): they talk to NCBI, whose
-# connections are limited (resource ncbi_connections), or they are small and
-# many - the per-genome steps would be hundreds of thousands of SLURM jobs in
-# a full build, each waiting longer in the queue than it runs.
+# connections are limited (resource ncbi_connections), or they are small.
 localrules:
     taxdump,
     metadata_raw,
-    download_genome,
+    download_batch,
     sequence_reports_batch,
     blast_db_update,
     blast_db_metadata_raw,
-    sequence_filter_remove_gaps,
-    sequence_filter_min_length,
-    sequence_filter_report,
-    finalize_genome,
-    genome_headers,
     release_config,
     release_versions,
     release_summary,
@@ -84,6 +99,27 @@ def raw_genome(source, genome):
     if SOURCES[source]["type"] == "ncbi_genomes":
         return f"{NCBI_CACHE}/{genome}.fna.gz"
     return f"{DATA}/{source}/raw/{genome}.fna.gz"
+
+
+# Batches of genomes (src/batches.py): the unit of work of the downloads and
+# of stage 2. Default size: 200 genomes; one chunk for BLAST-database sources.
+def genome_batch_size(source):
+    default = 200 if SOURCES[source]["type"] == "ncbi_genomes" else 1
+    return int(SOURCES[source].get("genome_batch_size", default))
+
+
+def genome_batches(source):
+    """Batch numbers of a source (1, 2, ...), known once its genomes are chosen."""
+    return list(range(1, n_batches(len(genomes_of(source)), genome_batch_size(source)) + 1))
+
+
+def batch_genomes(source, batch):
+    return batch_slice(genomes_of(source), int(batch), genome_batch_size(source))
+
+
+def batch_done_files(source):
+    """One file per finished stage-2 batch: all genomes final, indexed, checked."""
+    return [f"{DATA}/{source}/batches/{b}.done.tsv" for b in genome_batches(source)]
 
 
 rule all:

@@ -7,10 +7,10 @@
 # Needs the SLURM plugin in the snakemake environment, once:
 #   conda install -n snakemake -c conda-forge -c bioconda snakemake-executor-plugin-slurm
 #
-# Steps that talk to NCBI, and the many small per-genome steps, run on the
+# Steps that talk to NCBI (downloads, in batches of genomes) run on the
 # sandbox node itself (`localrules` in the Snakefile). SLURM gets the steps
-# where parallel nodes help: shards, core_nt chunks, and the big single steps
-# (metadata filters, sequence and genome tables, validation).
+# where parallel nodes help: stage-2 batches, shards, core_nt chunks, and the
+# big single steps (metadata filters, sequence and genome tables, validation).
 executor: slurm
 jobs: 200                # SLURM jobs submitted or running at the same time
 local-cores: 64          # cores for the local steps on the sandbox node
@@ -49,6 +49,9 @@ default-resources:
 # (bacteria: >1 million assemblies; core_nt: tens of millions of sequences);
 # the run's SLURM logs show what each step really used.
 set-resources:
+  filter_batch:          # a batch of genomes, 8 at a time (threads: 8)
+    runtime: 720
+    mem_mb: 16000
   filter_metadata:
     mem_mb: 16000
   select_best:

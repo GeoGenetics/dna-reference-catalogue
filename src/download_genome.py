@@ -15,11 +15,9 @@ import zipfile
 from pathlib import Path
 
 
-def main():
-    if len(sys.argv) != 3:
-        sys.exit(__doc__)
-    accession, output = sys.argv[1], Path(sys.argv[2])
-
+def download(accession, output):
+    """Download one genome to `output` (gzipped FASTA). Raises on any error."""
+    output = Path(output)
     command = ["datasets", "download", "genome", "accession", accession,
                "--include", "genome"]
     if os.environ.get("NCBI_API_KEY"):
@@ -43,7 +41,7 @@ def main():
             fasta = [name for name in archive.namelist()
                      if name.endswith("_genomic.fna") and "_from_genomic" not in name]
             if len(fasta) != 1:
-                sys.exit(f"{accession}: expected 1 genome FASTA in the download, found {len(fasta)}")
+                raise RuntimeError(f"{accession}: expected 1 genome FASTA in the download, found {len(fasta)}")
 
             # compresslevel=1: level 9 (Python's default) runs at ~2 MB/s on DNA
             # and took hours per large genome. This file is temporary.
@@ -52,7 +50,7 @@ def main():
             try:
                 with archive.open(fasta[0]) as src, gzip.open(partial, "wb", compresslevel=1) as dst:
                     if src.peek(1)[:1] != b">":
-                        sys.exit(f"{accession}: downloaded file is not FASTA")
+                        raise RuntimeError(f"{accession}: downloaded file is not FASTA")
                     shutil.copyfileobj(src, dst)
             except BaseException:
                 partial.unlink(missing_ok=True)
@@ -61,7 +59,12 @@ def main():
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
 
-    print(f"{accession}: saved {output}")
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    download(sys.argv[1], sys.argv[2])
+    print(f"{sys.argv[1]}: saved {sys.argv[2]}")
 
 
 if __name__ == "__main__":

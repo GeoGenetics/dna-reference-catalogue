@@ -44,6 +44,8 @@ sources:
     # NCBI sequence reports (molecule type of each sequence) are fetched for
     # this many genomes per request.
     sequence_report_batch_size: 200
+    # Genomes per job in downloads and stage 2 (src/batches.py).
+    genome_batch_size: 100   # large genomes: fewer per batch
     # STAGE 1 - metadata filters: applied to the source's metadata BEFORE
     # download, to decide which genomes are downloaded.
     # Each source lists the filters it uses (src/metadata_filters/ncbi.py).
@@ -86,6 +88,7 @@ sources:
     exclude_atypical: true
     assembly_version: latest
     sequence_report_batch_size: 1000   # small genomes: more per request
+    genome_batch_size: 1000
     metadata_filters:
       assembly_status: current
       exclude_genome_notes:
@@ -111,6 +114,7 @@ sources:
     exclude_atypical: true
     assembly_version: latest
     sequence_report_batch_size: 1000
+    genome_batch_size: 200
     metadata_filters:
       assembly_status: current
       exclude_genome_notes:
@@ -142,9 +146,10 @@ sources:
     exclude_atypical: true
     assembly_version: latest
     sequence_report_batch_size: 1000
+    genome_batch_size: 2000
     metadata_filters:
       assembly_status: current
-    assembly_levels: [Complete Genome, Chromosome]
+      assembly_levels: [Complete Genome, Chromosome]
     select_best:
       rank: species
       prefer_refseq: true

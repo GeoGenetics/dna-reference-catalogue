@@ -37,7 +37,7 @@ The pipeline has two stages. **Stage 1** is specific to a source type: it decide
 | 2. Metadata filters | Filter assemblies **before download**: eukaryotes as in v3 (status, notes, hybrids, N50, coverage, contigs, gaps); prokaryotes on NCBI's CheckM completeness and contamination; for every source, the taxID must be in the build's taxonomy snapshot | `metadata/<source>.metadata_filters.*` |
 | 3. Best per species | Keep one assembly per species, preferring RefSeq | `metadata/<source>.best_per_species.tsv`, `species_lost.tsv` |
 | 4. Selection | Final genome list (optionally a small random subset for testing) | `metadata/<source>.selected.tsv` |
-| 5. Sequence filters | Download genomes (into the shared cache), then apply a configurable chain of filters (remove gap characters, minimum length 1 kb) and report every change | `metadata/<source>.sequence_filters.*` |
+| 5. Sequence filters | Download genomes (into the shared cache), then apply a configurable chain of filters (remove gap characters, minimum length 1 kb) and report every change; both in batches of genomes | `metadata/<source>.sequence_filters.*` |
 | 6. Shards | Shuffle all sequences (fixed seed) into shards below size and sequence-count limits | `metadata/<source>.shards.*`, `work/<source>/shards/<source>.<n>.fas.gz` |
 | 7. Annotation | acc2taxid, a per-sequence table (molecule type, organelles, original headers), and the genome tables users search | `taxonomy/ncbi/<source>.acc2taxid.gz`, `metadata/<source>.sequences.tsv.gz`, `genomes.tsv`, `assemblies.tsv.gz` |
 | 8. Release reports | Summary, tool and snapshot versions, release-wide validation | `release/summary.tsv`, `versions.tsv`, `validation.tsv` |
@@ -58,7 +58,15 @@ Problems are caught as early as possible: for example, an assembly whose taxID i
 ### Sequence filters
 
 - **Gap characters** (`-`, `.`, whitespace) are removed. NCBI genome FASTA contains none (checked: 0 changes in 1,000 genomes), so this is a safeguard. **Runs of N** (assembly gaps between contigs) are kept: removing them would join contigs into artificial sequence. Assemblies with many gaps are excluded earlier by the `gap_ratio` metadata filter.
-- **Minimum length** 1,000 bp (20 bp for `core_nt`). In 1,000 eukaryote genomes this removed 8% of the sequences but only 0.005% of the bases.
+- **Minimum length** 1,000 bp (100 bp for viruses, 20 bp for `core_nt`). In 1,000 eukaryote genomes this removed 8% of the sequences but only 0.005% of the bases.
+
+### Batches of genomes
+
+Downloads and sequence filters run in **batches of genomes** (`genome_batch_size` per source: 100 eukaryotes, 1,000 bacteria, 200 archaea, 2,000 viruses; one chunk for `core_nt`). One job downloads a batch (`download_batch`, on the machine running Snakemake, 8 at a time), and one job filters it (`filter_batch`, 8 genomes in parallel; a SLURM job with `dandy-slurm`). The first full build ran one job per genome and step: over 100,000 jobs, and Snakemake spent ~10 s per scheduling round on them, so it started only ~20 genomes an hour. With batches, a full build has a few hundred jobs.
+
+Inside a batch, every genome still gets its own files and reports, written with the same commands as before (outputs checked identical). A genome is finished when its `genomes/<genome>.check.tsv` exists; a stopped or failed batch skips finished genomes when it runs again. One genome that fails fails only its batch, after the others in the batch are done.
+
+Every setting in a source's config is checked when the run starts: a misspelled or misplaced setting stops the run instead of being ignored.
 
 ### Organelles and other molecules
 
@@ -171,7 +179,8 @@ Speed-ups that made the difference, all in the code and profiles:
 
 - **8 NCBI connections** instead of 3–5: ~615 genomes per hour, against ~350.
 - **bgzip level 1** for genomes and shards: shards about 2× faster, files ~9% larger.
-- **Greedy scheduler with rule priorities**: with thousands of jobs ready, Snakemake's default scheduler itself was the bottleneck; priorities also finish each genome (and delete its temporary files) before new ones start.
+- **Greedy scheduler with rule priorities**: with thousands of jobs ready, Snakemake's default scheduler itself was the bottleneck.
+- **Batches of genomes** (see above): a full build has a few hundred jobs instead of over 100,000.
 - **Genome cache**: a rebuild downloads only new or updated genomes.
 
 For a full eukaryote build (~18,500 genomes, ~12 Tbp, ~300 shards), this projects to about 1.5 days of downloads plus several hours of shards on a sandbox node.
@@ -252,7 +261,8 @@ workflow/profiles/        Snakemake profiles (how to run)
 workflow/config/          configuration overrides
 src/                      Python scripts called by the rules
   metadata_filters/       stage 1 filters per source type (ncbi.py, blast_db.py)
-  sequence_filters/       stage 2: per-genome reports and checks
+  sequence_filters/       stage 2: run_batch.py (filters a batch of genomes), reports, checks
+  batches.py              which genomes are in which batch
   shards/                 shard planning and writing
   annotation/             acc2taxid, sequence and genome tables
   release/                summary, validation, publish
@@ -263,11 +273,12 @@ tests/                    unit tests (pytest): pytest tests/ -q
 
 - Built and validated locally (macOS, Apple Silicon) on the 12-genome test subset.
 - On dandy (KU): test builds of 300 and 1,000 eukaryote genomes, and of three sources with 1,000 genomes each (`test_sources2`, all 13 checks PASS).
-- `core_nt`: first test build running. The SLURM profile (`dandy-slurm`) is written but not yet tested.
+- `core_nt` and viruses: SLURM test build of all five sources (`test_slurm`, all 21 checks PASS).
+- First full build started Dec 2026: stopped after a day, because one job per genome made Snakemake too slow (see "Batches of genomes"). Restarted with batches.
 
 Next:
 
-- first SLURM test build; then the first full build of all genome sources;
+- the first full build of all sources;
 - PhyloNorway (awaiting read access to its folder);
 - keep named hybrid species (e.g. *Fragaria x ananassa*) while still removing crosses (A x B)? to be decided;
 - drift tests between releases, and a regression test against v3's selection;

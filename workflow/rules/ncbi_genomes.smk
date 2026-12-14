@@ -2,7 +2,7 @@
 #
 # STAGE 1 - from NCBI metadata to the raw genomes:
 #   metadata_raw -> filter_metadata -> select_best -> select_genomes
-#   -> download_genome
+#   -> download_batch (one job per batch of genomes, see src/batches.py)
 # Nothing but metadata is downloaded until select_genomes has run.
 #
 # Like every source type, it ends by delivering the two things stage 2 needs:
@@ -132,32 +132,38 @@ def selected_accessions(source):
         return [row["accession"] for row in csv.DictReader(handle, delimiter="\t")]
 
 
-rule download_genome:
-    """Download one selected genome from NCBI into the shared cache (end of stage 1).
+rule download_batch:
+    """Download one batch of selected genomes into the shared cache (end of stage 1).
 
-    Not temporary: if the file is already in the cache (from any earlier
-    build), Snakemake skips the download. The download is atomic, so the
-    cache never holds a partial file.
+    Genomes already in the cache (from any earlier build) are skipped. Each
+    download is atomic, so the cache never holds a partial file.
     """
+    input:
+        f"{META}/{{source}}.selected.tsv",
     output:
-        f"{NCBI_CACHE}/{{accession}}.fna.gz",
+        f"{DATA}/{{source}}/batches/{{batch}}.downloaded.tsv",
+    wildcard_constraints:
+        source="|".join(NCBI_GENOME_SOURCES),
+        batch=r"\d+",
+    params:
+        size=lambda wc: genome_batch_size(wc.source),
     # Highest priority: downloads are limited by ncbi_connections anyway, and
     # must keep running while the filters are busy.
     priority: 40
-    wildcard_constraints:
-        accession=r"GC[AF]_\d+\.\d+",
     conda:
         "../envs/datasets.yaml"
     resources:
         ncbi_connections=1,
-    retries: 3
+    retries: 2
     log:
-        f"{BUILD}/logs/download/{{accession}}.log",
+        f"{BUILD}/logs/download/{{source}}.batch_{{batch}}.log",
     shell:
-        "python3 src/download_genome.py {wildcards.accession} {output} > {log} 2>&1"
+        """
+        python3 src/download_batch.py --selected {input} \
+            --batch {wildcards.batch} --batch-size {params.size} \
+            --cache {NCBI_CACHE} --output {output} > {log} 2>&1
+        """
 
-
-        
 
 def report_batches(source):
     """Batch numbers for the sequence reports of one source (1, 2, ...)."""

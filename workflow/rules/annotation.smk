@@ -1,6 +1,6 @@
 # STEP 7 - per-sequence tables, for sources of any type.
 #
-#   genome_headers    full FASTA headers of each PASS genome (shards keep only IDs)
+#   (stage 2 writes each genome's full FASTA headers; shards keep only IDs)
 #   sequence_table    joins the shard plan, the genomes' taxIDs, the headers and,
 #                     for NCBI sources, NCBI's sequence reports (molecule type)
 #
@@ -14,33 +14,13 @@
 #   metadata/{source}.assemblies.tsv.gz   every assembly, with why it is in or out
 
 
-def pass_genomes(source):
-    """Genomes that passed stage 2 (known once the shards are planned)."""
-    checkpoints.plan_shards.get(source=source)
-    path = f"{META}/{source}.sequence_filters.genomes.tsv"
-    with open(path) as handle:
-        return [r["genome"] for r in csv.DictReader(handle, delimiter="\t")
-                if r["status"] == "PASS"]
-
-
 def annotation_inputs(wildcards):
+    """The genomes' headers (written by stage 2) and, for NCBI, the sequence reports."""
     source = wildcards.source
-    files = [f"{DATA}/{source}/genomes/{g}.headers.tsv.gz" for g in pass_genomes(source)]
+    files = batch_done_files(source)
     if SOURCES[source]["type"] == "ncbi_genomes":
         files += [f"{DATA}/{source}/sequence_reports/batch_{b}" for b in report_batches(source)]
     return files
-
-
-rule genome_headers:
-    """Save the full headers of one filtered genome: sequence ID <space> description."""
-    input:
-        f"{DATA}/{{source}}/genomes/{{genome}}.fas.gz",
-    output:
-        f"{DATA}/{{source}}/genomes/{{genome}}.headers.tsv.gz",
-    conda:
-        "../envs/seqtools.yaml"
-    shell:
-        "bgzip -dc {input} | {{ grep '^>' || true; }} | sed 's/^>//' | gzip > {output}"
 
 
 rule sequence_table:
