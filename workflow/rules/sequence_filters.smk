@@ -63,6 +63,11 @@ rule filter_batch:
         line_width=config["shards"]["line_width"],
     # Genomes of the batch processed in parallel, one core each.
     threads: 8
+    # seqkit holds one whole sequence in memory: a few eukaryotes have
+    # chromosomes of several Gbp, and 8 of them at once exceeded 16 GB in
+    # the first full build. 32 GB, and 64 GB if a batch is retried.
+    resources:
+        mem_mb=lambda wc, attempt: 32000 * 2 ** (attempt - 1),
     conda:
         "../envs/seqtools.yaml"
     # A failed genome fails the batch only after the others are finished;

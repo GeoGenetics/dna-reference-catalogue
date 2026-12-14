@@ -53,9 +53,8 @@ default-resources:
 # (bacteria: >1 million assemblies; core_nt: tens of millions of sequences);
 # the run's SLURM logs show what each step really used.
 set-resources:
-  filter_batch:          # a batch of genomes, 8 at a time (threads: 8)
-    runtime: 720
-    mem_mb: 16000
+  filter_batch:          # a batch of genomes, 8 at a time (threads: 8);
+    runtime: 720         # memory: set in the rule (more on a retry)
   filter_metadata:
     mem_mb: 16000
   select_best:
@@ -69,8 +68,8 @@ set-resources:
   blast_db_select:
     runtime: 240
     mem_mb: 128000
-  blast_db_extract:
-    runtime: 120
+  blast_db_extract:      # 500,000 lookups in the BLAST database: 2 h was
+    runtime: 1440        # not enough for any chunk in the first full build
     mem_mb: 8000
   validate_release:      # all sources' sequence IDs at once
     runtime: 480
