@@ -90,7 +90,7 @@ def select(tmp_path, index_rows, acc_rows, fixes=None, subset=0):
     with gzip.open(acc, "wt") as out:
         out.write("accession\taccession.version\ttaxid\n")
         out.writelines("\t".join(map(str, r)) + "\n" for r in acc_rows)
-    command = [sys.executable, str(SRC / "select.py"), "--index", str(index),
+    command = [sys.executable, str(SRC / "assign_taxids.py"), "--index", str(index),
                "--acc2taxid", str(acc), "--taxdump", str(taxdump), "--sort-memory", "50M",
                "--threads", "1", "--subset-n", str(subset), "--subset-seed", "1",
                "--passed", str(tmp_path / "passed.tsv.gz"),

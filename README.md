@@ -263,7 +263,7 @@ workflow/profiles/        Snakemake profiles (how to run)
 workflow/config/          configuration overrides
 src/                      Python scripts called by the rules
   metadata_filters/       stage 1 filters per source type (ncbi.py, blast_db.py)
-  fasta_archive/          stage 1 of fasta_archive sources: unpack.py, select.py
+  fasta_archive/          stage 1 of fasta_archive sources: unpack.py, assign_taxids.py
   sequence_filters/       stage 2: run_batch.py (filters a batch of genomes), reports, checks
   batches.py              which genomes are in which batch
   shards/                 shard planning and writing

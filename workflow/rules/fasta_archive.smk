@@ -89,7 +89,7 @@ checkpoint fasta_archive_select:
     threads: 8
     shell:
         """
-        python3 src/fasta_archive/select.py --index {input.index} \
+        python3 src/fasta_archive/assign_taxids.py --index {input.index} \
             --acc2taxid {input.acc2taxid} {params.fixes} --taxdump {TAXDUMP} \
             {params.subset} --threads {threads} --sort-memory {params.sort_memory} \
             --passed {output.passed} --excluded {output.excluded} \
