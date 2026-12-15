@@ -5,7 +5,9 @@
 #   blast_db_metadata_raw  list the sequences of the wanted taxIDs (blastdbcmd)
 #   blast_db_select        filters (src/metadata_filters/blast_db.py), then
 #                          group the sequences into chunks (checkpoint)
-#   blast_db_extract       write one raw FASTA per chunk (blastdbcmd)
+#   blast_db_volume        read each volume of the database straight through
+#                          and sort its selected sequences into the chunks
+#   blast_db_extract       join a chunk's parts from all volumes: its raw FASTA
 #
 # Like every source type, it ends by delivering what stage 2 needs:
 #   metadata/{source}.selected.tsv     one row per chunk (the "genomes")
@@ -122,23 +124,71 @@ checkpoint blast_db_select:
         """
 
 
-rule blast_db_extract:
-    """Write the sequences of one chunk as a raw FASTA (end of stage 1)."""
+def blast_db_volumes(source):
+    """Volume numbers of the database (core_nt: 00 ... 93), from its files."""
+    import glob, re
+    db = SOURCES[source]["database"]
+    names = glob.glob(f"{blast_db_dir(source)}/{db}.*.nsq")
+    volumes = sorted(re.search(rf"{re.escape(db)}\.(\d+)\.nsq$", n).group(1)
+                     for n in names if re.search(rf"{re.escape(db)}\.\d+\.nsq$", n))
+    if not volumes:
+        raise ValueError(f"source {source}: no volumes ({db}.NN.nsq) in {blast_db_dir(source)}")
+    return volumes
+
+
+def blast_db_volume_counts(source):
+    return [f"{DATA}/{source}/raw_parts/{v}/counts.tsv" for v in blast_db_volumes(source)]
+
+
+rule blast_db_volume:
+    """Read one volume straight through; sort its selected sequences into chunks.
+
+    Looking sequences up one by one (blastdbcmd -entry_batch) reads the
+    database index at random: on network storage, 500,000 lookups took more
+    than 24 h in the first full build. One pass per volume, all in parallel,
+    takes minutes.
+    """
     input:
-        lambda wc: f"{checkpoints.blast_db_select.get(source=wc.source).output.chunks}/{wc.chunk}.txt",
+        chunks=lambda wc: checkpoints.blast_db_select.get(source=wc.source).output.chunks,
+    output:
+        f"{DATA}/{{source}}/raw_parts/{{volume}}/counts.tsv",
+    wildcard_constraints:
+        source="|".join(BLAST_DB_SOURCES),
+        volume=r"\d+",
+    params:
+        dir=lambda wc: blast_db_dir(wc.source),
+        db=lambda wc: SOURCES[wc.source]["database"],
+        taxids=lambda wc: ",".join(str(t) for t in SOURCES[wc.source]["taxids"]),
+        outdir=lambda wc, output: os.path.dirname(output[0]),
+    priority: 40
+    conda:
+        "../envs/blast.yaml"
+    retries: 1
+    log:
+        f"{BUILD}/logs/{{source}}/blast_db_volume.{{volume}}.log",
+    shell:
+        """
+        set -o pipefail
+        BLASTDB={params.dir} blastdbcmd -db {params.dir}/{params.db}.{wildcards.volume} \
+            -taxids {params.taxids} -target_only -outfmt %f \
+          | python3 src/blast_db/split_volume.py --chunks {input.chunks} \
+              --outdir {params.outdir} --counts {output} > {log} 2>&1
+        """
+
+
+rule blast_db_extract:
+    """The raw FASTA of one chunk: its parts from all volumes, joined and checked."""
+    input:
+        ids=lambda wc: f"{checkpoints.blast_db_select.get(source=wc.source).output.chunks}/{wc.chunk}.txt",
+        counts=lambda wc: blast_db_volume_counts(wc.source),
     output:
         temp(f"{DATA}/{{source}}/raw/{{chunk}}.fna.gz"),
     wildcard_constraints:
         source="|".join(BLAST_DB_SOURCES),
         chunk=r"[^/]+_chunk\d+",
-    params:
-        dir=lambda wc: blast_db_dir(wc.source),
-        db=lambda wc: SOURCES[wc.source]["database"],
     priority: 40
-    conda:
-        "../envs/blast.yaml"
     shell:
         """
-        BLASTDB={params.dir} blastdbcmd -db {params.dir}/{params.db} \
-            -entry_batch {input} -target_only | gzip -1 > {output}
+        python3 src/blast_db/join_chunk.py --chunk {wildcards.chunk} --ids {input.ids} \
+            --counts {input.counts} --output {output}
         """

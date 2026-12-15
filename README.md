@@ -31,7 +31,7 @@ v3's RefSeq mitochondrion and plastid sets are deliberately not included. A sour
 
 ## Pipeline
 
-The pipeline has two stages. **Stage 1** is specific to a source type: it decides, before downloading sequences, which genomes or sequences go in. **Stage 2** and everything after it is the same for every source. The table shows the steps for NCBI genome sources; for `core_nt`, stage 1 is: update the BLAST database, list the sequences of the wanted taxa, filter as in v3, and group the sequences into chunks of 500,000 that go through stage 2 like genomes.
+The pipeline has two stages. **Stage 1** is specific to a source type: it decides, before downloading sequences, which genomes or sequences go in. **Stage 2** and everything after it is the same for every source. The table shows the steps for NCBI genome sources; for `core_nt`, stage 1 is: update the BLAST database, list the sequences of the wanted taxa, filter as in v3, and group the sequences into chunks of 500,000 that go through stage 2 like genomes. The chunks' sequences are extracted by reading each of the database's volumes straight through, all volumes in parallel (one-by-one lookups took more than 24 h per chunk on network storage).
 
 | Step | What happens | Main outputs (`<data_dir>/builds/<version>/`) |
 |---|---|---|
