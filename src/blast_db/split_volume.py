@@ -1,9 +1,16 @@
 """Sort the selected sequences of ONE BLAST-database volume into their chunks.
 
-Reads, from stdin, the FASTA of one volume (blastdbcmd -db <db>.NN -taxids
-... -target_only -outfmt %f), keeps the sequences selected by blast_db_select
-and writes each one to its chunk: <outdir>/<chunk>.fna.gz. A chunk's raw
-FASTA is then the concatenation of its parts from all volumes.
+Reads, from stdin, one row per sequence of one volume: accession <tab> title
+<tab> sequence (blastdbcmd -db <db>.NN -taxids ... -target_only -outfmt
+'%a<tab>%t<tab>%s'), keeps the sequences selected by blast_db_select and
+writes each one, as FASTA, to its chunk: <outdir>/<chunk>.fna.gz. A chunk's
+raw FASTA is then the concatenation of its parts from all volumes.
+
+Why rows, not blastdbcmd's FASTA (-outfmt %f): the database stores identical
+sequences once, with all their accessions. The FASTA output prints such an
+entry once, under one accession; the rows, like the listing the selection
+was made from, give every accession (core_nt volume 00: 1,212,713 FASTA
+records, 1,301,993 rows).
 
 Why per volume: looking sequences up one by one (blastdbcmd -entry_batch)
 reads the database's index at random, on network storage; in the first full
@@ -50,23 +57,26 @@ def main():
 
     writers, counts, seen = {}, {}, set()
     records = 0
-    keep = None
     for line in sys.stdin.buffer:
-        if line.startswith(b">"):
-            records += 1
-            accession = line[1:].split(None, 1)[0].decode()
-            chunk = owner.get(accession)
-            if chunk is None or accession in seen:
-                keep = None
-                continue
-            seen.add(accession)
-            keep = writers.get(chunk)
-            if keep is None:
-                keep = gzip.open(outdir / f"{chunk}.fna.gz.partial", "wb", compresslevel=1)
-                writers[chunk] = keep
-            counts[chunk] = counts.get(chunk, 0) + 1
-        if keep is not None:
-            keep.write(line)
+        line = line.rstrip(b"\n")
+        if not line:
+            continue
+        records += 1
+        fields = line.split(b"\t")
+        if len(fields) < 3:
+            sys.exit(f"row {records}: expected accession, title, sequence: {line[:80]!r}")
+        accession = fields[0].decode()
+        chunk = owner.get(accession)
+        if chunk is None or accession in seen:
+            continue
+        seen.add(accession)
+        title, sequence = b"\t".join(fields[1:-1]), fields[-1]
+        writer = writers.get(chunk)
+        if writer is None:
+            writer = gzip.open(outdir / f"{chunk}.fna.gz.partial", "wb", compresslevel=1)
+            writers[chunk] = writer
+        writer.write(b">" + fields[0] + (b" " + title if title else b"") + b"\n" + sequence + b"\n")
+        counts[chunk] = counts.get(chunk, 0) + 1
     for writer in writers.values():
         writer.close()
     for chunk in writers:

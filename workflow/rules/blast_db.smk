@@ -170,7 +170,7 @@ rule blast_db_volume:
         """
         set -o pipefail
         BLASTDB={params.dir} blastdbcmd -db {params.dir}/{params.db}.{wildcards.volume} \
-            -taxids {params.taxids} -target_only -outfmt %f \
+            -taxids {params.taxids} -target_only -outfmt $'%a\\t%t\\t%s' \
           | python3 src/blast_db/split_volume.py --chunks {input.chunks} \
               --outdir {params.outdir} --counts {output} > {log} 2>&1
         """
