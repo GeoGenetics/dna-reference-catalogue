@@ -59,8 +59,7 @@ set-resources:
     mem_mb: 16000
   select_best:
     mem_mb: 32000
-  build_shard:
-    runtime: 240
+  build_shard:           # time: from the source's large_steps (see the rule)
     mem_mb: 16000
   genome_tables:
     runtime: 120

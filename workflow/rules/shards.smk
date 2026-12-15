@@ -78,6 +78,10 @@ rule build_shard:
         max_bytes=MAX_BYTES,
         max_sequences=config["shards"]["max_sequences"],
         line_width=config["shards"]["line_width"],
+    # PhyloNorway's shards (16 M short sequences each) take 3 to over 10 h;
+    # the other sources' minutes. 4 h, or the source's large_steps runtime.
+    resources:
+        runtime=lambda wc: large_step(wc.source, "runtime", 240),
     threads: 4
     conda:
         "../envs/seqtools.yaml"
