@@ -181,6 +181,10 @@ sources:
     genome_check:
       min_sequences: 1
       min_bp: 1
+    # ~22 million sequences: a shard holds millions of them and takes hours
+    # (more than 4 h in the first full build).
+    large_steps:
+      runtime: 1440
 
   # PhyloNorway: plant genome skims, one assembly per sample (sequencing run),
   # with an acc2taxid of NCBI taxIDs. In v3 too, but this is a newer assembly

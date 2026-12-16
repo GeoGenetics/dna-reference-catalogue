@@ -68,7 +68,8 @@ set-resources:
     runtime: 240
     mem_mb: 128000
   blast_db_volume:       # one volume read straight through (~1.3 M sequences);
-    runtime: 240         # holds all selected accessions (~22 M) in memory
+    runtime: 720         # holds all selected accessions (~22 M) in memory;
+                         # 5 of 94 needed more than 4 h in the first full build
     mem_mb: 16000
   blast_db_extract:      # joins a chunk's parts from all volumes
     runtime: 120
