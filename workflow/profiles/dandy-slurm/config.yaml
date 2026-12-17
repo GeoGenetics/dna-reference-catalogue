@@ -24,7 +24,11 @@ printshellcmds: true
 latency-wait: 120        # network storage: wait for a job's files to appear
 
 resources:
-  - ncbi_connections=8   # local downloads, as in the dandy profile
+  # Parallel NCBI downloads (download batches, metadata, BLAST updates). 8 in
+  # the first full build: ~2.5 batches an hour, mostly waiting for NCBI to
+  # answer for each small bacterial genome. NCBI allows 10 requests/s with
+  # an API key, and failed downloads are retried after a pause.
+  - ncbi_connections=16
 
 scheduler: greedy
 scheduler-greedy-omit-prioritize-by-temp-and-input: true
