@@ -14,6 +14,12 @@
 executor: slurm
 jobs: 200                # SLURM jobs submitted or running at the same time
 local-cores: 64          # cores for the local steps on the sandbox node
+# Snakemake 9 runs local steps (downloads, sequence reports) in a pool of
+# `cores` + 5 workers; under SLURM, `cores` is unset unless given here, so
+# only 5 local steps ran at once (local-cores does not change that), whatever
+# ncbi_connections allowed. With a SLURM executor, `cores` limits nothing
+# else (Snakemake lifts the core limit for cluster jobs).
+cores: 64
 use-conda: true
 configfiles:
   - workflow/config/hpc.yaml
