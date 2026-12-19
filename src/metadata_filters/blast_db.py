@@ -11,6 +11,11 @@ keeps the sequences to put in the catalogue. Filters, in v3's order:
   exclude_taxa_of         its taxID is not EXACTLY the taxID of a genome of
                           these sources in this build (v3: the WGS eukaryote
                           genomes), so the source adds taxa without a genome
+  exclude_sequences_of    its accession is not a sequence of a genome of these
+                          sources (GenBank or RefSeq accession, from their
+                          sequence reports): a genome's organelle records are
+                          often in core_nt too, under another taxID (e.g. the
+                          subspecies), which exclude_taxa_of does not catch
 then always:
   taxid_in_taxonomy       its taxID is in the build's taxonomy (or merged)
 
@@ -55,6 +60,9 @@ def main():
     parser.add_argument("--filters", required=True, help="filter settings as JSON")
     parser.add_argument("--exclude-selected", nargs="*", default=[],
                         help="selected.tsv of the sources in exclude_taxa_of")
+    parser.add_argument("--exclude-sequences", nargs="*", default=[],
+                        help="sequence accession lists (TSV.gz, one per line) of the "
+                             "sources in exclude_sequences_of")
     parser.add_argument("--taxdump", required=True)
     parser.add_argument("--source", required=True, help="source name (chunk prefix)")
     parser.add_argument("--chunk-size", type=int, required=True)
@@ -67,18 +75,26 @@ def main():
     args = parser.parse_args()
 
     cfg = json.loads(args.filters)
-    known = {"min_length", "collapse_identical", "exclude_pdb", "exclude_taxa_of"}
+    known = {"min_length", "collapse_identical", "exclude_pdb", "exclude_taxa_of",
+             "exclude_sequences_of"}
     if set(cfg) - known:
         raise SystemExit(f"unknown filter setting(s): {', '.join(sorted(set(cfg) - known))}")
 
     nodes, merged, _ = load_taxonomy(args.taxdump)
     excluded_taxa = genome_taxids(args.exclude_selected)
+    excluded_sequences = set()
+    for path in args.exclude_sequences:
+        with gzip.open(path, "rt") as handle:
+            excluded_sequences.update(line.strip() for line in handle if line.strip())
+    if cfg.get("exclude_sequences_of") and not args.exclude_sequences:
+        raise SystemExit("exclude_sequences_of is set, but no accession lists were given")
     seen = set()
     counts = {"input": 0}
     order = (["min_length"] * ("min_length" in cfg)
              + ["collapse_identical"] * bool(cfg.get("collapse_identical"))
              + ["exclude_pdb"] * bool(cfg.get("exclude_pdb"))
              + ["exclude_taxa_of"] * ("exclude_taxa_of" in cfg)
+             + ["exclude_sequences_of"] * ("exclude_sequences_of" in cfg)
              + ["taxid_in_taxonomy"])
     counts.update({name: 0 for name in order})
     species_cache = {}
@@ -99,6 +115,8 @@ def main():
                     ok = not r["seq_id"].startswith("pdb|")
                 elif name == "exclude_taxa_of":
                     ok = taxid not in excluded_taxa
+                elif name == "exclude_sequences_of":
+                    ok = r["accession"] not in excluded_sequences
                 else:  # taxid_in_taxonomy
                     ok = int(taxid) in nodes or int(taxid) in merged
                 if not ok:

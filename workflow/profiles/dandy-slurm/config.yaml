@@ -74,6 +74,9 @@ set-resources:
   genome_tables:
     runtime: 120
     mem_mb: 64000
+  sequence_accessions:   # ~15 M sequences x 2 accessions (eukaryotes)
+    mem_mb: 16000
+    runtime: 120
   blast_db_select:
     runtime: 240
     mem_mb: 128000

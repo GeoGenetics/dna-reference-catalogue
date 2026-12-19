@@ -200,3 +200,25 @@ rule sequence_reports_batch:
             --batch {wildcards.batch} --batch-size {params.size} \
             --outdir {output} > {log} 2>&1
         """
+
+
+rule sequence_accessions:
+    """Every sequence accession (GenBank and RefSeq) of a source's genomes.
+
+    For BLAST-database sources' filter exclude_sequences_of: a sequence that
+    is part of a genome in the catalogue is not taken again from core_nt.
+    """
+    input:
+        lambda wc: [f"{DATA}/{wc.source}/sequence_reports/batch_{b}"
+                    for b in report_batches(wc.source)],
+    output:
+        f"{META}/{{source}}.sequence_accessions.txt.gz",
+    wildcard_constraints:
+        source="|".join(NCBI_GENOME_SOURCES),
+    log:
+        f"{BUILD}/logs/{{source}}.sequence_accessions.log",
+    shell:
+        """
+        python3 src/annotation/sequence_accessions.py --reports {input} \\
+            --output {output} > {log} 2>&1
+        """

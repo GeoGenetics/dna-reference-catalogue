@@ -17,7 +17,7 @@ RANKS = {1: "no rank", 2759: "superkingdom", 10: "genus", 11: "species",
          12: "subspecies", 13: "species"}
 
 
-def run(tmp_path, rows, filters, wgs_taxids=(), subset=0, chunk_size=2):
+def run(tmp_path, rows, filters, wgs_taxids=(), subset=0, chunk_size=2, wgs_sequences=()):
     taxdump = tmp_path / "taxdump"
     taxdump.mkdir()
     (taxdump / "nodes.dmp").write_text(
@@ -32,10 +32,14 @@ def run(tmp_path, rows, filters, wgs_taxids=(), subset=0, chunk_size=2):
             out.write(f"{acc}\t{seq_id}\ttitle of {acc}\t{length}\t{seq_hash}\t{taxid}\t\t\t\t\n")
     wgs = tmp_path / "wgs.selected.tsv"
     wgs.write_text("accession\ttax_id\n" + "".join(f"GCA_{t}.1\t{t}\n" for t in wgs_taxids))
+    sequences = tmp_path / "wgs.sequence_accessions.txt.gz"
+    with gzip.open(sequences, "wt") as handle:
+        handle.writelines(a + "\n" for a in wgs_sequences)
     out = tmp_path / "out"
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "--input", str(raw), "--filters", json.dumps(filters),
-         "--exclude-selected", str(wgs), "--taxdump", str(taxdump), "--source", "core_nt",
+         "--exclude-selected", str(wgs), "--exclude-sequences", str(sequences),
+         "--taxdump", str(taxdump), "--source", "core_nt",
          "--chunk-size", str(chunk_size), "--subset-n", str(subset),
          "--passed", str(tmp_path / "passed.tsv.gz"), "--log", str(tmp_path / "log.tsv"),
          "--selected", str(tmp_path / "selected.tsv"), "--chunks", str(out)],
@@ -103,3 +107,16 @@ def test_merged_taxid_is_replaced_by_current_one(tmp_path):
     passed, _ = run(tmp_path, rows, V3)
     assert passed[0]["taxid"] == "13"
     assert passed[0]["species_taxid"] == "13"
+
+
+def test_sequences_of_genomes_are_excluded_by_accession(tmp_path):
+    # The first full build: a genome's organelle record (here NC_1.1) sits in
+    # wgs_eukaryota under the assembly's taxID (11) and in core_nt under its
+    # own (12, a subspecies), so exclude_taxa_of keeps it; by accession it goes.
+    rows = [("NC_1.1", "ref|NC_1.1|", 500, "H1", 12),
+            ("A2.1", "gb|A2.1|", 500, "H2", 12)]
+    filters = dict(V3, exclude_sequences_of=["wgs_eukaryota"])
+    passed, log = run(tmp_path, rows, filters, wgs_taxids=[11],
+                      wgs_sequences=["NC_1.1", "CM_9.1"])
+    assert [r["accession"] for r in passed] == ["A2.1"]
+    assert log["exclude_taxa_of"] == "2" and log["exclude_sequences_of"] == "1"

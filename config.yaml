@@ -174,6 +174,7 @@ sources:
       collapse_identical: true        # one per sequence hash and taxID
       exclude_pdb: true               # protein-structure entries ("pdb|")
       exclude_taxa_of: [wgs_eukaryota]  # exact taxIDs of that source's genomes
+      exclude_sequences_of: [wgs_eukaryota]  # and that source's sequences, by accession
     chunk_size: 500000                # sequences per chunk in stage 2
     sequence_filters:                 # none in v3; this repeats min_length
       - filter: min_length            # (removes nothing) so stage 2 has a step

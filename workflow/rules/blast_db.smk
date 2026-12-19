@@ -98,6 +98,9 @@ checkpoint blast_db_select:
         raw=f"{META}/{{source}}.metadata_raw.tsv.gz",
         exclude=lambda wc: [f"{META}/{s}.selected.tsv" for s in
                             SOURCES[wc.source]["metadata_filters"].get("exclude_taxa_of", [])],
+        exclude_sequences=lambda wc: [f"{META}/{s}.sequence_accessions.txt.gz" for s in
+                                      SOURCES[wc.source]["metadata_filters"].get(
+                                          "exclude_sequences_of", [])],
         nodes=f"{TAXDUMP}/nodes.dmp",
     output:
         passed=f"{META}/{{source}}.blast_db.passed.tsv.gz",
@@ -116,6 +119,7 @@ checkpoint blast_db_select:
         """
         python3 src/metadata_filters/blast_db.py --input {input.raw} \
             --filters {params.filters:q} --exclude-selected {input.exclude} \
+            --exclude-sequences {input.exclude_sequences} \
             --taxdump {TAXDUMP} --source {wildcards.source} \
             --chunk-size {params.chunk_size} \
             --subset-n {params.subset} --subset-seed {params.seed} \
