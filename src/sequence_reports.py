@@ -8,10 +8,12 @@ NCBI's answer (one JSON line per sequence, each with its
     <outdir>/<accession>.jsonl.gz      same content as a single-genome report
     <outdir>/missing.txt               genomes NCBI returned nothing for
 
-NCBI's batch answer stops at 1,000 sequences per genome (first full build:
-GCF_020826845.1 has 1,076 sequences; its batch report had 1,000, without the
-mitochondrion). A genome whose report reaches --cap lines is therefore
-fetched again on its own, which returns every sequence.
+NCBI delivers the answer in pages of 1,000 sequences, and sometimes a
+genome's answer simply stops after a full page (first full build: reports of
+1,000, 4,000, 6,000 and 7,000 lines for genomes of 1,076 to 14,598 sequences,
+one of them without its mitochondrion). A genome whose report has a multiple
+of --page lines is therefore fetched again on its own, which returns every
+sequence (a genome with exactly that many sequences is just fetched twice).
 
 The folder is written under a temporary name and renamed when complete.
 The NCBI API key is taken from NCBI_API_KEY, if set.
@@ -41,8 +43,8 @@ def main():
     parser.add_argument("--batch", type=int, required=True, help="1-based batch number")
     parser.add_argument("--batch-size", type=int, required=True)
     parser.add_argument("--outdir", required=True)
-    parser.add_argument("--cap", type=int, default=1000,
-                        help="sequences per genome at which NCBI's batch answer stops")
+    parser.add_argument("--page", type=int, default=1000,
+                        help="NCBI's page size: a report of a multiple of it may be cut off")
     parser.add_argument("--attempts", type=int, default=3)
     args = parser.parse_args()
 
@@ -81,8 +83,9 @@ def main():
         for handle in handles.values():
             handle.close()
 
-    # Genomes cut off at the cap: fetch each on its own, which is complete.
-    capped = sorted(a for a, n in lines.items() if n >= args.cap)
+    # Reports that end on a page boundary may be cut off: fetch each genome
+    # on its own, which is complete.
+    capped = sorted(a for a, n in lines.items() if n % args.page == 0)
     for acc in capped:
         single = ["datasets", "summary", "genome", "accession", acc,
                   "--report", "sequence", "--as-json-lines"] + key
@@ -107,7 +110,7 @@ def main():
     shutil.rmtree(outdir, ignore_errors=True)
     os.replace(partial, outdir)
     print(f"batch {args.batch}: {len(handles)} genomes with a report, {len(missing)} without, "
-          f"{len(capped)} fetched again on their own (batch answer capped)")
+          f"{len(capped)} fetched again on their own (report ended on a page boundary)")
 
 
 if __name__ == "__main__":
