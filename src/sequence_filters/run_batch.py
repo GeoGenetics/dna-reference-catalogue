@@ -9,6 +9,7 @@ the former per-genome Snakemake rules:
     -> genomes/<genome>.fas.gz (+ .fai, .gzi)       bgzipped and indexed
     -> genomes/<genome>.headers.tsv.gz               full FASTA headers
     -> genomes/<genome>.check.tsv                    PASS, or why it is rejected
+                                                     (incl. the long-contig check)
 
 The step FASTA files are deleted as soon as a genome is final; the reports
 are kept. check.tsv is written last, so a genome whose check.tsv exists is
@@ -133,6 +134,8 @@ def process(genome, args, filters):
          "--genome", genome, "--fai", str(fai),
          "--first-step-summary", str(first_summary),
          "--min-sequences", str(args.min_sequences), "--min-bp", str(args.min_bp),
+         "--raw", args.raw_template.format(genome=genome),
+         "--long-contigs", args.long_contigs,
          "--output", f"{check}.partial"])
     for path in step_files:
         path.unlink()
@@ -151,6 +154,8 @@ def main():
     parser.add_argument("--filters", required=True, help="JSON list of the filter steps")
     parser.add_argument("--min-sequences", type=int, required=True)
     parser.add_argument("--min-bp", type=int, required=True)
+    parser.add_argument("--long-contigs", default="",
+                        help="JSON settings of the long-contig check (genome_check.py); empty: none")
     parser.add_argument("--line-width", type=int, default=60)
     parser.add_argument("--threads", type=int, default=1)
     parser.add_argument("--output", required=True)

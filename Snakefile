@@ -54,7 +54,12 @@ KNOWN_SETTINGS = {
                       "taxid_fixes", "genome_batch_size", "sequence_filters",
                       "genome_check", "large_steps"},
 }
+GENOME_CHECK_SETTINGS = {"min_sequences", "min_bp", "long_contigs"}
 for _name, _source in SOURCES.items():
+    _unknown_check = sorted(set(_source.get("genome_check") or {}) - GENOME_CHECK_SETTINGS)
+    if _unknown_check:
+        raise ValueError(f"source {_name}: unknown genome_check setting(s) "
+                         f"{', '.join(_unknown_check)}")
     if _source.get("type") not in KNOWN_SETTINGS:
         raise ValueError(f"source {_name}: unknown type {_source.get('type')!r}")
     _unknown = sorted(set(_source) - KNOWN_SETTINGS[_source["type"]])

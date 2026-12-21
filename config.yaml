@@ -58,6 +58,8 @@ sources:
       exclude_hybrids: true            # organism name contains " x "
       exclude_biosample_owners:
         - Iridian Genomes
+      # A build's own config file can switch a filter off with null,
+      # e.g. min_contig_n50: null.
       min_contig_n50: 45110            # missing value passes
       min_genome_coverage: 10          # missing value passes
       max_number_of_contigs: 33000     # missing value passes
@@ -77,6 +79,12 @@ sources:
     genome_check:
       min_sequences: 1
       min_bp: 1
+      # Optional: reject a genome unless at least min_fraction of its bases
+      # (raw genome, N not counted) lie in contigs of >= min_length bp.
+      # split_at_n (default true): a contig is a run between Ns, not a
+      # whole scaffold. Not set here; a test build turns it on in its own
+      # config file. A rejected genome takes its species with it.
+      # long_contigs: {min_length: 5000, min_fraction: 0.5, split_at_n: true}
 
   # Prokaryotes: NCBI genome assemblies like eukaryota, with their own
   # metadata filters. Quality comes from NCBI's CheckM estimates (MIMAG

@@ -1,7 +1,9 @@
 """STAGE 1 - metadata filters for NCBI Datasets assembly metadata (before download).
 
 Each filter is used only if its setting is in the source's
-`metadata_filters` (config.yaml), so every source picks its own:
+`metadata_filters` (config.yaml), so every source picks its own. A setting
+given as null is switched off, so that a build's own config file
+(--configfile) can turn off a filter that config.yaml sets:
 eukaryota re-implement the jq filter of the GeoGenetics v3 catalogue
 (run.sh); bacteria and archaea use NCBI's CheckM estimates instead.
 Filters run in a fixed order, and each assembly is reported with the FIRST
@@ -119,7 +121,8 @@ def build_filters(cfg):
     unknown = set(cfg) - {setting for setting, _, _ in available}
     if unknown:
         raise SystemExit(f"unknown metadata filter setting(s): {', '.join(sorted(unknown))}")
-    return [(name, test) for setting, name, test in available if setting in cfg]
+    return [(name, test) for setting, name, test in available
+            if cfg.get(setting) is not None]
 
 
 def taxonomy_filter(taxdump):

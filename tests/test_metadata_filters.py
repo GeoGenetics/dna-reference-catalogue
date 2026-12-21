@@ -85,3 +85,11 @@ def test_assembly_levels():
     assert first_failure(cfg, record) == "PASS"
     record["assembly_info"]["assembly_level"] = "Contig"
     assert first_failure(cfg, record) == "assembly_level"
+
+
+def test_null_setting_switches_a_filter_off():
+    # A build's config file can turn off a filter that config.yaml sets.
+    cfg = {"assembly_status": "current", "min_contig_n50": None,
+           "max_number_of_contigs": None, "max_gap_ratio": 1.1}
+    assert [n for n, _ in build_filters(cfg)] == ["assembly_status", "gap_ratio"]
+    assert first_failure(cfg, assembly()) == "PASS"

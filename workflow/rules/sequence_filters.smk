@@ -60,6 +60,8 @@ rule filter_batch:
         filters=lambda wc: json.dumps(batch_filters(wc.source)),
         min_sequences=lambda wc: SOURCES[wc.source]["genome_check"]["min_sequences"],
         min_bp=lambda wc: SOURCES[wc.source]["genome_check"]["min_bp"],
+        long_contigs=lambda wc: json.dumps(
+            SOURCES[wc.source]["genome_check"].get("long_contigs") or {}),
         line_width=config["shards"]["line_width"],
     # Genomes of the batch processed in parallel, one core each.
     threads: 8
@@ -84,6 +86,7 @@ rule filter_batch:
             --data-dir {DATA}/{wildcards.source} \
             --filters {params.filters:q} \
             --min-sequences {params.min_sequences} --min-bp {params.min_bp} \
+            --long-contigs {params.long_contigs:q} \
             --line-width {params.line_width} --threads {threads} \
             --output {output} > {log} 2>&1
         """
