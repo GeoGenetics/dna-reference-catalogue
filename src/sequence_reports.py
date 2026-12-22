@@ -19,6 +19,13 @@ The batch request is tried --attempts times: NCBI's answer has broken off
 mid-stream (twice in the first builds, without a message), and each failure
 is now logged with the exit code, lines received and datasets' messages.
 
+With --skip-over N, contig- and scaffold-level genomes with more than N
+contigs (from the best-per-species table) get no report: NCBI pages its
+answer by 1,000 sequences, and in the eukaryote test build without the N50
+limit ~4,500 such genomes held 97% of all sequences, which took days to
+fetch. Their sequences get molecule "unknown"; organelles are still found
+by their FASTA headers. They are listed in skipped.txt.
+
 The folder is written under a temporary name and renamed when complete.
 The NCBI API key is taken from NCBI_API_KEY, if set.
 """
@@ -97,6 +104,10 @@ def main():
     parser.add_argument("--page", type=int, default=1000,
                         help="NCBI's page size: a report of a multiple of it may be cut off")
     parser.add_argument("--attempts", type=int, default=3)
+    parser.add_argument("--table", default="",
+                        help="best-per-species table (assembly level, number of contigs)")
+    parser.add_argument("--skip-over", type=int, default=0,
+                        help="no report for contig/scaffold-level genomes with more contigs; 0: none")
     parser.add_argument("--wait", type=int, default=60,
                         help="seconds before the 2nd batch attempt (x2 before the 3rd ...)")
     args = parser.parse_args()
@@ -110,6 +121,20 @@ def main():
     shutil.rmtree(partial, ignore_errors=True)
     partial.mkdir(parents=True)
 
+    skipped = []
+    if args.skip_over:
+        if not args.table:
+            sys.exit("--skip-over needs --table")
+        batch = set(accessions)
+        with open(args.table) as handle:
+            for r in csv.DictReader(handle, delimiter="\t"):
+                if (r["accession"] in batch and r["assembly_level"] in ("Contig", "Scaffold")
+                        and int(r["number_of_contigs"] or 0) > args.skip_over):
+                    skipped.append(r["accession"])
+        skipped.sort()
+        accessions = [a for a in accessions if a not in set(skipped)]
+    (partial / "skipped.txt").write_text("".join(f"{a}\n" for a in skipped))
+
     list_file = partial / "accessions.txt"
     list_file.write_text("\n".join(accessions) + "\n")
     key = ["--api-key", os.environ["NCBI_API_KEY"]] if os.environ.get("NCBI_API_KEY") else []
@@ -118,7 +143,7 @@ def main():
 
     wanted = set(accessions)
     lines = {}
-    for attempt in range(1, args.attempts + 1):
+    for attempt in range(1, args.attempts + 1 if accessions else 1):
         try:
             lines = fetch_batch(command, partial, wanted)
             break
@@ -156,6 +181,7 @@ def main():
     shutil.rmtree(outdir, ignore_errors=True)
     os.replace(partial, outdir)
     print(f"batch {args.batch}: {len(lines)} genomes with a report, {len(missing)} without, "
+          f"{len(skipped)} skipped (too many contigs), "
           f"{len(capped)} fetched again on their own (report ended on a page boundary)")
 
 

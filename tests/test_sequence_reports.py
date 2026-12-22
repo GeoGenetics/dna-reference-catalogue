@@ -77,3 +77,30 @@ def test_broken_batch_answer_is_tried_again(tmp_path):
         with gzip.open(outdir / f"{acc}.jsonl.gz", "rt") as handle:
             assert len(handle.read().splitlines()) == 2
     assert not (outdir / "datasets.stderr").exists()
+
+
+def test_fragmented_genomes_are_skipped(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake = bin_dir / "datasets"
+    fake.write_text(FAKE)
+    fake.chmod(0o755)
+    selected = tmp_path / "selected.tsv"
+    selected.write_text("accession\nA\nB\n")
+    table = tmp_path / "best.tsv"
+    table.write_text("accession\tassembly_level\tnumber_of_contigs\n"
+                     "A\tChromosome\t50000\nB\tScaffold\t30000\n")
+    outdir = tmp_path / "batch_1"
+    env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}")
+    env.pop("NCBI_API_KEY", None)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--selected", str(selected), "--batch", "1",
+         "--batch-size", "10", "--outdir", str(outdir), "--page", "3",
+         "--table", str(table), "--skip-over", "20000"],
+        capture_output=True, text=True, env=env)
+    assert result.returncode == 0, result.stderr
+    assert (outdir / "A.jsonl.gz").exists()          # chromosome level: always a report
+    assert not (outdir / "B.jsonl.gz").exists()      # fragmented scaffolds: skipped
+    assert (outdir / "skipped.txt").read_text() == "B\n"
+    assert (outdir / "missing.txt").read_text() == ""
+    assert "1 skipped" in result.stdout

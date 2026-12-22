@@ -179,7 +179,8 @@ rule sequence_reports_batch:
     selected, alongside the downloads.
     """
     input:
-        f"{META}/{{source}}.selected.tsv",
+        selected=f"{META}/{{source}}.selected.tsv",
+        table=f"{META}/{{source}}.best_per_species.tsv",
     output:
         directory(f"{DATA}/{{source}}/sequence_reports/batch_{{batch}}"),
     wildcard_constraints:
@@ -187,6 +188,7 @@ rule sequence_reports_batch:
         batch=r"\d+",
     params:
         size=lambda wc: SOURCES[wc.source].get("sequence_report_batch_size", 200),
+        skip_over=lambda wc: SOURCES[wc.source].get("sequence_report_skip_over", 0),
     conda:
         "../envs/datasets.yaml"
     resources:
@@ -196,7 +198,8 @@ rule sequence_reports_batch:
         f"{BUILD}/logs/{{source}}/sequence_reports/batch_{{batch}}.log",
     shell:
         """
-        python3 src/sequence_reports.py --selected {input} \
+        python3 src/sequence_reports.py --selected {input.selected} \
+            --table {input.table} --skip-over {params.skip_over} \
             --batch {wildcards.batch} --batch-size {params.size} \
             --outdir {output} > {log} 2>&1
         """
@@ -207,10 +210,14 @@ rule sequence_accessions:
 
     For BLAST-database sources' filter exclude_sequences_of: a sequence that
     is part of a genome in the catalogue is not taken again from core_nt.
+    From the NCBI reports (GenBank and RefSeq accession of each sequence) and
+    from the passed genomes' own sequence IDs, which also covers the genomes
+    without a report.
     """
     input:
-        lambda wc: [f"{DATA}/{wc.source}/sequence_reports/batch_{b}"
-                    for b in report_batches(wc.source)],
+        reports=lambda wc: [f"{DATA}/{wc.source}/sequence_reports/batch_{b}"
+                            for b in report_batches(wc.source)],
+        genomes=f"{META}/{{source}}.sequence_filters.genomes.tsv",
     output:
         f"{META}/{{source}}.sequence_accessions.txt.gz",
     wildcard_constraints:
@@ -219,6 +226,7 @@ rule sequence_accessions:
         f"{BUILD}/logs/{{source}}.sequence_accessions.log",
     shell:
         """
-        python3 src/annotation/sequence_accessions.py --reports {input} \\
+        python3 src/annotation/sequence_accessions.py --reports {input.reports} \\
+            --genomes {input.genomes} --genome-dir {DATA}/{wildcards.source}/genomes \\
             --output {output} > {log} 2>&1
         """

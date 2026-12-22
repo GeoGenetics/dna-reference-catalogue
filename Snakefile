@@ -44,7 +44,8 @@ FASTA_ARCHIVE_SOURCES = [
 # without a word, so the run stops instead.
 KNOWN_SETTINGS = {
     "ncbi_genomes": {"type", "taxon", "exclude_atypical", "assembly_version",
-                     "sequence_report_batch_size", "genome_batch_size",
+                     "sequence_report_batch_size", "sequence_report_skip_over",
+                     "genome_batch_size",
                      "metadata_filters", "select_best", "sequence_filters",
                      "genome_check", "large_steps"},
     "blast_db": {"type", "database", "taxids", "metadata_filters", "chunk_size",

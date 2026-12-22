@@ -44,6 +44,10 @@ sources:
     # NCBI sequence reports (molecule type of each sequence) are fetched for
     # this many genomes per request.
     sequence_report_batch_size: 200
+    # No NCBI sequence report for contig/scaffold-level genomes with more
+    # contigs than this (their report is mostly "unplaced scaffold" and can
+    # take hours to fetch); 0 = always fetch.
+    sequence_report_skip_over: 20000
     # Genomes per job in downloads and stage 2 (src/batches.py).
     genome_batch_size: 100   # large genomes: fewer per batch
     # STAGE 1 - metadata filters: applied to the source's metadata BEFORE
