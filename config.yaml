@@ -85,6 +85,10 @@ sources:
       # whole scaffold. Not set here; a test build turns it on in its own
       # config file. A rejected genome takes its species with it.
       # long_contigs: {min_length: 5000, min_fraction: 0.5, split_at_n: true}
+    # ~15-27 thousand genomes, millions of short sequences removed: collecting
+    # the reports and building the shards take more than 1 h.
+    large_steps:
+      runtime: 1440
 
   # Prokaryotes: NCBI genome assemblies like eukaryota, with their own
   # metadata filters. Quality comes from NCBI's CheckM estimates (MIMAG

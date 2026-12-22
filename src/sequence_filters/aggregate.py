@@ -37,7 +37,9 @@ def main():
     genomes = [r["accession"] for r in rows(args.selected)]
 
     genome_rows, step_rows = [], []
-    with gzip.open(args.affected, "wt") as affected:
+    # Level 1: this list can hold hundreds of millions of rows (fragmented
+    # genomes); the default level 9 made writing it take hours.
+    with gzip.open(args.affected, "wt", compresslevel=1) as affected:
         affected.write("genome\tstep\tfilter\tsequence_id\tlength_before\tlength_after\taction\n")
         for genome in genomes:
             genome_rows += rows(data / "genomes" / f"{genome}.check.tsv")
