@@ -18,6 +18,7 @@ import argparse
 import gzip
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -32,10 +33,29 @@ def main():
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
 
-    accessions = set()
-    genomes = 0
+    # Only genomes that passed stage 2 are in the catalogue: a rejected one's
+    # sequences stay available from core_nt.
+    passed = None
+    if args.genomes:
+        with open(args.genomes) as handle:
+            header = handle.readline().rstrip("\n").split("\t")
+            g, st = header.index("genome"), header.index("status")
+            passed = [f[g] for f in (l.rstrip("\n").split("\t") for l in handle)
+                      if f[st] == "PASS"]
+
+    # Tens of millions of IDs: sorted and made unique by `sort` on disk, not
+    # held in memory (the eukaryote test build ran out of 16 GB).
+    partial = f"{args.output}.partial"
+    tmpdir = os.path.dirname(os.path.abspath(args.output))
+    sorter = subprocess.Popen(["sort", "-u", "-S", "2G", "-T", tmpdir],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                              env=dict(os.environ, LC_ALL="C"))
+    genomes = written = 0
+    keep = set(passed) if passed is not None else None
     for folder in args.reports:
         for path in sorted(Path(folder).glob("*.jsonl.gz")):
+            if keep is not None and path.name[:-len(".jsonl.gz")] not in keep:
+                continue
             genomes += 1
             with gzip.open(path, "rt") as handle:
                 for line in handle:
@@ -44,32 +64,27 @@ def main():
                     r = json.loads(line)
                     for key in ("genbank_accession", "refseq_accession"):
                         if r.get(key):
-                            accessions.add(r[key])
-    from_reports = len(accessions)
-    passed = 0
-    if args.genomes:
-        with open(args.genomes) as handle:
-            header = handle.readline().rstrip("\n").split("\t")
-            g, st = header.index("genome"), header.index("status")
-            for line in handle:
-                fields = line.rstrip("\n").split("\t")
-                if fields[st] != "PASS":
-                    continue
-                passed += 1
-                with open(Path(args.genome_dir) / f"{fields[g]}.fas.gz.fai") as fai:
-                    for row in fai:
-                        accessions.add(row.split("\t", 1)[0])
-    if not accessions:
-        sys.exit("no sequence accessions found")
+                            sorter.stdin.write(r[key] + "\n")
+                            written += 1
+    for genome in passed or []:
+        with open(Path(args.genome_dir) / f"{genome}.fas.gz.fai") as fai:
+            for row in fai:
+                sorter.stdin.write(row.split("\t", 1)[0] + "\n")
+                written += 1
+    sorter.stdin.close()
 
-    partial = f"{args.output}.partial"
+    unique = 0
     with gzip.open(partial, "wt", compresslevel=1) as out:
-        for accession in sorted(accessions):
-            out.write(accession + "\n")
+        for accession in sorter.stdout:
+            out.write(accession)
+            unique += 1
+    if sorter.wait() != 0:
+        sys.exit("sort failed")
+    if not unique:
+        sys.exit("no sequence accessions found")
     os.replace(partial, args.output)
-    print(f"{genomes} genome reports ({from_reports} accessions), {passed} passed genomes' IDs; "
-          f"{len(accessions)} sequence accessions in all", flush=True)
-
+    print(f"{genomes} genome reports, {len(passed or [])} passed genomes' IDs; "
+          f"{unique} sequence accessions ({written} before removing duplicates)", flush=True)
 
 if __name__ == "__main__":
     main()

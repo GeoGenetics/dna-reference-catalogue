@@ -98,6 +98,11 @@ checkpoint blast_db_select:
         raw=f"{META}/{{source}}.metadata_raw.tsv.gz",
         exclude=lambda wc: [f"{META}/{s}.selected.tsv" for s in
                             SOURCES[wc.source]["metadata_filters"].get("exclude_taxa_of", [])],
+        # only genomes that passed stage 2: a rejected genome's taxon keeps
+        # its core_nt sequences
+        exclude_checks=lambda wc: [f"{META}/{s}.sequence_filters.genomes.tsv" for s in
+                                   SOURCES[wc.source]["metadata_filters"].get(
+                                       "exclude_taxa_of", [])],
         exclude_sequences=lambda wc: [f"{META}/{s}.sequence_accessions.txt.gz" for s in
                                       SOURCES[wc.source]["metadata_filters"].get(
                                           "exclude_sequences_of", [])],
@@ -119,6 +124,7 @@ checkpoint blast_db_select:
         """
         python3 src/metadata_filters/blast_db.py --input {input.raw} \
             --filters {params.filters:q} --exclude-selected {input.exclude} \
+            --exclude-checks {input.exclude_checks} \
             --exclude-sequences {input.exclude_sequences} \
             --taxdump {TAXDUMP} --source {wildcards.source} \
             --chunk-size {params.chunk_size} \

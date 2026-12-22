@@ -17,7 +17,8 @@ RANKS = {1: "no rank", 2759: "superkingdom", 10: "genus", 11: "species",
          12: "subspecies", 13: "species"}
 
 
-def run(tmp_path, rows, filters, wgs_taxids=(), subset=0, chunk_size=2, wgs_sequences=()):
+def run(tmp_path, rows, filters, wgs_taxids=(), subset=0, chunk_size=2, wgs_sequences=(),
+        wgs_failed=()):
     taxdump = tmp_path / "taxdump"
     taxdump.mkdir()
     (taxdump / "nodes.dmp").write_text(
@@ -32,13 +33,18 @@ def run(tmp_path, rows, filters, wgs_taxids=(), subset=0, chunk_size=2, wgs_sequ
             out.write(f"{acc}\t{seq_id}\ttitle of {acc}\t{length}\t{seq_hash}\t{taxid}\t\t\t\t\n")
     wgs = tmp_path / "wgs.selected.tsv"
     wgs.write_text("accession\ttax_id\n" + "".join(f"GCA_{t}.1\t{t}\n" for t in wgs_taxids))
+    checks = tmp_path / "wgs.sequence_filters.genomes.tsv"
+    checks.write_text("genome\tstatus\n" + "".join(
+        f"GCA_{t}.1\t{'FAIL:long_contig_fraction' if t in wgs_failed else 'PASS'}\n"
+        for t in wgs_taxids))
     sequences = tmp_path / "wgs.sequence_accessions.txt.gz"
     with gzip.open(sequences, "wt") as handle:
         handle.writelines(a + "\n" for a in wgs_sequences)
     out = tmp_path / "out"
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "--input", str(raw), "--filters", json.dumps(filters),
-         "--exclude-selected", str(wgs), "--exclude-sequences", str(sequences),
+         "--exclude-selected", str(wgs), "--exclude-checks", str(checks),
+         "--exclude-sequences", str(sequences),
          "--taxdump", str(taxdump), "--source", "core_nt",
          "--chunk-size", str(chunk_size), "--subset-n", str(subset),
          "--passed", str(tmp_path / "passed.tsv.gz"), "--log", str(tmp_path / "log.tsv"),
@@ -120,3 +126,10 @@ def test_sequences_of_genomes_are_excluded_by_accession(tmp_path):
                       wgs_sequences=["NC_1.1", "CM_9.1"])
     assert [r["accession"] for r in passed] == ["A2.1"]
     assert log["exclude_taxa_of"] == "2" and log["exclude_sequences_of"] == "1"
+
+
+def test_taxon_of_a_rejected_genome_keeps_its_core_nt_sequences(tmp_path):
+    rows = [("A1.1", "gb|A1.1|", 500, "H1", 11), ("B1.1", "gb|B1.1|", 500, "H2", 13)]
+    # both taxa have a selected genome; the one of taxon 13 failed stage 2
+    passed, _ = run(tmp_path, rows, V3, wgs_taxids=(11, 13), wgs_failed=(13,))
+    assert [r["accession"] for r in passed] == ["B1.1"]

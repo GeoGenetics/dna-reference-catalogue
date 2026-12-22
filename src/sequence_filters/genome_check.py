@@ -10,7 +10,8 @@ Optional (genome_check: long_contigs: in config.yaml), on the RAW genome:
 the fraction of its bases in contigs of at least min_length bp
 (src/sequence_filters/long_contigs.py) must be at least min_fraction.
 A genome that fails is left out, and with it its species (no fallback to
-another assembly).
+another assembly). In the pipeline, stage 2 only measures (min_fraction 0)
+and aggregate.py applies the threshold, so it can change cheaply.
 """
 
 import argparse

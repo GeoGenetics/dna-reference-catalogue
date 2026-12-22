@@ -60,8 +60,12 @@ rule filter_batch:
         filters=lambda wc: json.dumps(batch_filters(wc.source)),
         min_sequences=lambda wc: SOURCES[wc.source]["genome_check"]["min_sequences"],
         min_bp=lambda wc: SOURCES[wc.source]["genome_check"]["min_bp"],
+        # Stage 2 only MEASURES the long-contig fraction (min_fraction 0); the
+        # threshold is applied when the reports are collected, so that a new
+        # min_fraction needs only that step again, not the filtering.
         long_contigs=lambda wc: json.dumps(
-            SOURCES[wc.source]["genome_check"].get("long_contigs") or {}),
+            dict(SOURCES[wc.source]["genome_check"]["long_contigs"], min_fraction=0)
+            if SOURCES[wc.source]["genome_check"].get("long_contigs") else {}),
         line_width=config["shards"]["line_width"],
     # Genomes of the batch processed in parallel, one core each.
     threads: 8
@@ -106,11 +110,14 @@ rule sequence_filters_source_report:
         mem_mb=lambda wc: large_step(wc.source, "mem_mb", 16000),
     params:
         steps=lambda wc: ",".join(f["filter"] for f in batch_filters(wc.source)),
+        min_fraction=lambda wc: (
+            SOURCES[wc.source]["genome_check"].get("long_contigs") or {}).get("min_fraction", ""),
     shell:
         """
         python3 src/sequence_filters/aggregate.py \
             --selected {input.selected} --data-dir {DATA}/{wildcards.source} \
             --steps-config {params.steps:q} \
+            --min-long-contig-fraction "{params.min_fraction}" \
             --genomes {output.genomes} --steps {output.steps} \
             --affected {output.affected} --log {output.log}
         """

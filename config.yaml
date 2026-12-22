@@ -87,7 +87,10 @@ sources:
       # (raw genome, N not counted) lie in contigs of >= min_length bp.
       # split_at_n (default true): a contig is a run between Ns, not a
       # whole scaffold. Not set here; a test build turns it on in its own
-      # config file. A rejected genome takes its species with it.
+      # config file. A rejected genome takes its species with it (its
+      # taxon then keeps its core_nt sequences). The fraction is measured in
+      # stage 2 and min_fraction applied when the reports are collected:
+      # after changing it, run with --forcerun sequence_filters_source_report.
       # long_contigs: {min_length: 5000, min_fraction: 0.5, split_at_n: true}
     # ~15-27 thousand genomes, millions of short sequences removed: collecting
     # the reports and building the shards take more than 1 h.

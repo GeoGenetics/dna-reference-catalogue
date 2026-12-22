@@ -44,12 +44,26 @@ SELECTED_COLUMNS = ["accession", "organism_name", "tax_id", "species_taxid",
                     "total_sequence_length"]
 
 
-def genome_taxids(paths):
-    """taxIDs of the genomes in other sources' selected.tsv tables."""
+def genome_taxids(paths, checks=()):
+    """taxIDs of the genomes in other sources' selected.tsv tables.
+
+    With checks (each source's stage-2 genome table, same order), only the
+    genomes that passed stage 2 count: a genome rejected there (e.g. too
+    little of it in long sequences) is not in the catalogue, so its taxon
+    keeps its core_nt sequences.
+    """
+    if checks and len(checks) != len(paths):
+        raise SystemExit("--exclude-checks must give one table per --exclude-selected")
     taxids = set()
-    for path in paths:
+    for i, path in enumerate(paths):
+        passed = None
+        if checks:
+            with open(checks[i]) as handle:
+                passed = {r["genome"] for r in csv.DictReader(handle, delimiter="\t")
+                          if r["status"] == "PASS"}
         with open(path) as handle:
-            taxids.update(r["tax_id"] for r in csv.DictReader(handle, delimiter="\t"))
+            taxids.update(r["tax_id"] for r in csv.DictReader(handle, delimiter="\t")
+                          if passed is None or r["accession"] in passed)
     return taxids
 
 
@@ -60,6 +74,8 @@ def main():
     parser.add_argument("--filters", required=True, help="filter settings as JSON")
     parser.add_argument("--exclude-selected", nargs="*", default=[],
                         help="selected.tsv of the sources in exclude_taxa_of")
+    parser.add_argument("--exclude-checks", nargs="*", default=[],
+                        help="their stage-2 genome tables: only PASS genomes count")
     parser.add_argument("--exclude-sequences", nargs="*", default=[],
                         help="sequence accession lists (TSV.gz, one per line) of the "
                              "sources in exclude_sequences_of")
@@ -81,7 +97,7 @@ def main():
         raise SystemExit(f"unknown filter setting(s): {', '.join(sorted(set(cfg) - known))}")
 
     nodes, merged, _ = load_taxonomy(args.taxdump)
-    excluded_taxa = genome_taxids(args.exclude_selected)
+    excluded_taxa = genome_taxids(args.exclude_selected, args.exclude_checks)
     excluded_sequences = set()
     for path in args.exclude_sequences:
         with gzip.open(path, "rt") as handle:

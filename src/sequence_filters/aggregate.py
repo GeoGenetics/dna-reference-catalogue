@@ -3,6 +3,12 @@
 Reads the per-genome files from the source's data folder (rather than
 from the command line, which would be too long for thousands of genomes).
 
+With --min-long-contig-fraction X, a genome that passed stage 2 but has
+less than X of its bases in long sequences (long_contig_fraction, measured
+by genome_check.py) is set to FAIL:long_contig_fraction here. So a new X
+needs only this step again (--forcerun sequence_filters_source_report),
+not the filtering of every genome; the shards and tables follow.
+
 Outputs
   --genomes   TSV: one row per genome (before/after, PASS or FAIL reason)
   --steps     TSV: one row per genome and filter step
@@ -30,6 +36,8 @@ def main():
     parser.add_argument("--steps", required=True)
     parser.add_argument("--affected", required=True)
     parser.add_argument("--log", required=True)
+    parser.add_argument("--min-long-contig-fraction", default="",
+                        help="genomes below it fail (empty: no threshold)")
     args = parser.parse_args()
 
     data = Path(args.data_dir)
@@ -50,6 +58,19 @@ def main():
                     next(handle)
                     affected.writelines(handle)
 
+    rejected_short = 0
+    if args.min_long_contig_fraction != "":
+        threshold = float(args.min_long_contig_fraction)
+        for r in genome_rows:
+            if r["status"] != "PASS":
+                continue
+            if not r.get("long_contig_fraction"):
+                raise SystemExit(f"{r['genome']}: no long_contig_fraction measured; run stage 2 "
+                                 "again with genome_check long_contigs set")
+            if float(r["long_contig_fraction"]) < threshold:
+                r["status"] = "FAIL:long_contig_fraction"
+                rejected_short += 1
+
     for path, table in ((args.genomes, genome_rows), (args.steps, step_rows)):
         with open(path, "w", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=list(table[0]), delimiter="\t")
@@ -62,6 +83,8 @@ def main():
         log.write(f"genomes\t{len(genome_rows)}\n")
         log.write(f"genomes_passed\t{len(passed)}\n")
         log.write(f"genomes_failed\t{len(genome_rows) - len(passed)}\n")
+        if args.min_long_contig_fraction != "":
+            log.write(f"genomes_failed_long_contig_fraction\t{rejected_short}\n")
         log.write(f"sequences_raw\t{sum(int(r['sequences_raw']) for r in genome_rows)}\n")
         log.write(f"bp_raw\t{sum(int(r['bp_raw']) for r in genome_rows)}\n")
         log.write(f"sequences_final_passed\t{sum(int(r['sequences_final']) for r in passed)}\n")
