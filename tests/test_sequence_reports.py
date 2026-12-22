@@ -43,3 +43,37 @@ def test_capped_genomes_are_fetched_again_on_their_own(tmp_path):
     with gzip.open(outdir / "B.jsonl.gz", "rt") as handle:
         assert len(handle.read().splitlines()) == 2
     assert "1 fetched again" in result.stdout
+
+
+# Fails on its first call after 2 lines (like NCBI's answer breaking off),
+# answers fully on the second.
+FLAKY = """#!/bin/bash
+count="$(dirname "$0")/calls"; n=$(( $(cat "$count" 2>/dev/null || echo 0) + 1 )); echo $n > "$count"
+emit() { for i in $(seq 1 $2); do echo "{\\"assembly_accession\\": \\"$1\\"}"; done; }
+if [ $n -eq 1 ]; then emit A 2; echo "Error: connection reset" >&2; exit 1; fi
+while read acc; do emit $acc 2; done < "$5"
+"""
+
+
+def test_broken_batch_answer_is_tried_again(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake = bin_dir / "datasets"
+    fake.write_text(FLAKY)
+    fake.chmod(0o755)
+    selected = tmp_path / "selected.tsv"
+    selected.write_text("accession\nA\nB\n")
+    outdir = tmp_path / "batch_1"
+    env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}")
+    env.pop("NCBI_API_KEY", None)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--selected", str(selected), "--batch", "1",
+         "--batch-size", "10", "--outdir", str(outdir), "--wait", "0"],
+        capture_output=True, text=True, env=env)
+    assert result.returncode == 0, result.stderr
+    assert "attempt 1 of 3 failed: datasets exit code 1 after 2 lines" in result.stdout
+    assert "connection reset" in result.stdout
+    for acc in "AB":
+        with gzip.open(outdir / f"{acc}.jsonl.gz", "rt") as handle:
+            assert len(handle.read().splitlines()) == 2
+    assert not (outdir / "datasets.stderr").exists()

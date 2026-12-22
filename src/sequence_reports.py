@@ -15,6 +15,10 @@ one of them without its mitochondrion). A genome whose report has a multiple
 of --page lines is therefore fetched again on its own, which returns every
 sequence (a genome with exactly that many sequences is just fetched twice).
 
+The batch request is tried --attempts times: NCBI's answer has broken off
+mid-stream (twice in the first builds, without a message), and each failure
+is now logged with the exit code, lines received and datasets' messages.
+
 The folder is written under a temporary name and renamed when complete.
 The NCBI API key is taken from NCBI_API_KEY, if set.
 """
@@ -37,6 +41,53 @@ def batch_accessions(selected, batch, size):
     return accessions[(batch - 1) * size: batch * size]
 
 
+def fetch_batch(command, partial, wanted):
+    """One request for the whole batch, split into one file per genome.
+
+    Returns the number of lines per genome. A failed or broken-off answer
+    raises RuntimeError with what is known (exit code, lines received, the
+    end of datasets' own messages), after removing what it had written.
+    """
+    for old in partial.glob("*.jsonl.gz"):
+        old.unlink()
+    handles, lines, received = {}, {}, 0
+    stderr_path = partial / "datasets.stderr"
+    try:
+        with open(stderr_path, "w") as stderr, \
+                subprocess.Popen(command, stdout=subprocess.PIPE, stderr=stderr,
+                                 text=True) as proc:
+            try:
+                for line in proc.stdout:
+                    if not line.strip():
+                        continue
+                    acc = json.loads(line).get("assembly_accession")
+                    received += 1
+                    if acc not in wanted:
+                        continue  # never expected; ignore rather than mix genomes
+                    if acc not in handles:
+                        handles[acc] = gzip.open(partial / f"{acc}.jsonl.gz", "wt")
+                    handles[acc].write(line)
+                    lines[acc] = lines.get(acc, 0) + 1
+            except (ValueError, OSError) as error:  # broken line, broken stream
+                proc.kill()
+                problem = f"{type(error).__name__}: {error}"
+            else:
+                problem = ""
+        if proc.returncode != 0 and not problem:
+            problem = f"datasets exit code {proc.returncode}"
+    finally:
+        for handle in handles.values():
+            handle.close()
+    if problem:
+        tail = stderr_path.read_text().strip().splitlines()[-3:]
+        for old in partial.glob("*.jsonl.gz"):
+            old.unlink()
+        raise RuntimeError(f"{problem} after {received} lines; datasets said: "
+                           + (" | ".join(tail) or "nothing"))
+    stderr_path.unlink()
+    return lines
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--selected", required=True)
@@ -46,6 +97,8 @@ def main():
     parser.add_argument("--page", type=int, default=1000,
                         help="NCBI's page size: a report of a multiple of it may be cut off")
     parser.add_argument("--attempts", type=int, default=3)
+    parser.add_argument("--wait", type=int, default=60,
+                        help="seconds before the 2nd batch attempt (x2 before the 3rd ...)")
     args = parser.parse_args()
 
     accessions = batch_accessions(args.selected, args.batch, args.batch_size)
@@ -64,24 +117,17 @@ def main():
                "--report", "sequence", "--as-json-lines"] + key
 
     wanted = set(accessions)
-    handles, lines = {}, {}
-    try:
-        with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as proc:
-            for line in proc.stdout:
-                if not line.strip():
-                    continue
-                acc = json.loads(line).get("assembly_accession")
-                if acc not in wanted:
-                    continue  # never expected; ignore rather than mix genomes
-                if acc not in handles:
-                    handles[acc] = gzip.open(partial / f"{acc}.jsonl.gz", "wt")
-                handles[acc].write(line)
-                lines[acc] = lines.get(acc, 0) + 1
-        if proc.returncode != 0:
-            sys.exit(f"datasets failed with exit code {proc.returncode}")
-    finally:
-        for handle in handles.values():
-            handle.close()
+    lines = {}
+    for attempt in range(1, args.attempts + 1):
+        try:
+            lines = fetch_batch(command, partial, wanted)
+            break
+        except RuntimeError as error:
+            print(f"batch request, attempt {attempt} of {args.attempts} failed: {error}",
+                  flush=True)
+            if attempt == args.attempts:
+                sys.exit(f"batch {args.batch}: NCBI's answer failed {args.attempts} times")
+            time.sleep(args.wait * attempt)
 
     # Reports that end on a page boundary may be cut off: fetch each genome
     # on its own, which is complete.
@@ -103,13 +149,13 @@ def main():
         print(f"{acc}: {lines[acc]} sequences in the batch answer, {len(rows)} on its own",
               flush=True)
 
-    missing = sorted(wanted - set(handles))
+    missing = sorted(wanted - set(lines))
     (partial / "missing.txt").write_text("".join(f"{a}\n" for a in missing))
     list_file.unlink()
 
     shutil.rmtree(outdir, ignore_errors=True)
     os.replace(partial, outdir)
-    print(f"batch {args.batch}: {len(handles)} genomes with a report, {len(missing)} without, "
+    print(f"batch {args.batch}: {len(lines)} genomes with a report, {len(missing)} without, "
           f"{len(capped)} fetched again on their own (report ended on a page boundary)")
 
 
