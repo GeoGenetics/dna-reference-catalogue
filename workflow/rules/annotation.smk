@@ -36,7 +36,8 @@ rule sequence_table:
         organelles=f"{META}/{{source}}.organelles.tsv",
         log=f"{META}/{{source}}.sequences.log.tsv",
     resources:
-        mem_mb=lambda wc: large_step(wc.source, "mem_mb", 128000),
+        # one genome at a time, acc2taxid sorted on disk
+        mem_mb=lambda wc: large_step(wc.source, "mem_mb", 32000),
         runtime=lambda wc: large_step(wc.source, "runtime", 240),
     params:
         reports=lambda wc: (f"--report-dir {DATA}/{wc.source}/sequence_reports"

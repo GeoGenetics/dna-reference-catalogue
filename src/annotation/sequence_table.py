@@ -26,9 +26,14 @@ import argparse
 import csv
 import gzip
 import json
+import os
 import re
+import sys
 from collections import Counter
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from extsort import ExternalSort  # noqa: E402
 
 # NCBI "assigned_molecule_location_type" -> our molecule label
 PLASTIDS = {"chloroplast", "plastid", "apicoplast", "chromatophore",
@@ -127,66 +132,82 @@ def main():
         for path in Path(args.report_dir).glob("**/*.jsonl.gz"):
             report_files[path.name[:-len(".jsonl.gz")]] = path
 
-    with gzip.open(args.plan, "rt") as handle:
-        plan = list(csv.DictReader(handle, delimiter="\t"))
-    plan.sort(key=lambda r: (r["genome"], r["sequence_id"]))
-
     columns = ["sequence_id", "genome", "shard", "length", "taxid", "species_taxid",
                "molecule", "role", "organelle", "organelle_evidence", "header"]
     counts = Counter()
-    rows = []
+    taxids = set()
+    n_rows = 0
     current, report, headers = None, {}, {}
-    for p in plan:
-        genome = p["genome"]
-        if genome != current:  # load this genome's report and headers once
-            current = genome
-            headers = read_headers(Path(args.genome_dir) / f"{genome}.headers.tsv.gz")
-            report = (read_report(report_files[genome], args.chromosome_label)
-                      if genome in report_files else {})
-            if args.report_dir and genome not in report_files:
-                counts["genomes_without_ncbi_report"] += 1
+    previous = ("", "")
+    tmpdir = f"{args.acc2taxid}.tmp"
 
-        seq_id = p["sequence_id"]
-        if seq_id not in headers:
-            raise SystemExit(f"{seq_id}: no header found in {genome}")
-        header = headers[seq_id]
-        molecule, role = report.get(seq_id, ("unknown", ""))
-
-        organelle, evidence = classify_organelle(molecule, header)
-
-        g = genomes[genome]
-        taxid, species = sequence_taxids.get(seq_id, (g["tax_id"], g["species_taxid"]))
-        if not taxid:
-            raise SystemExit(f"{seq_id}: no taxID")
-        rows.append([seq_id, genome, p["shard"], p["length"], taxid,
-                     species, molecule, role, organelle, evidence, header])
-        counts[f"molecule_{molecule}"] += 1
-        if organelle:
-            counts[f"organelle_{organelle}_{evidence}"] += 1
-
-    with gzip.open(args.sequences, "wt") as out:
+    # Streams the plan (sorted by genome, then sequence; plan_shards.py writes
+    # it so): one genome's headers and report in memory at a time, and the
+    # acc2taxid sorted on disk. A source can have hundreds of millions of
+    # sequences.
+    with gzip.open(args.plan, "rt") as plan, \
+            gzip.open(f"{args.sequences}.partial", "wt", compresslevel=1) as out, \
+            open(f"{args.organelles}.partial", "w") as organelles, \
+            ExternalSort(tmpdir, ["-t", "\t", "-k1,1"]) as acc2taxid:
         out.write("\t".join(columns) + "\n")
-        for r in rows:
-            out.write("\t".join(map(str, r)) + "\n")
+        organelles.write("\t".join(columns) + "\n")
+        header_row = next(plan).rstrip("\n").split("\t")
+        i_id, i_genome, i_length, i_shard = (header_row.index(c) for c in
+                                             ("sequence_id", "genome", "length", "shard"))
+        for line in plan:
+            p = line.rstrip("\n").split("\t")
+            genome, seq_id = p[i_genome], p[i_id]
+            if (genome, seq_id) < previous:
+                raise SystemExit("the shard plan is not sorted by genome and sequence; "
+                                 "make it again with plan_shards.py")
+            previous = (genome, seq_id)
+            if genome != current:  # load this genome's report and headers once
+                current = genome
+                headers = read_headers(Path(args.genome_dir) / f"{genome}.headers.tsv.gz")
+                report = (read_report(report_files[genome], args.chromosome_label)
+                          if genome in report_files else {})
+                if args.report_dir and genome not in report_files:
+                    counts["genomes_without_ncbi_report"] += 1
 
-    with gzip.open(args.acc2taxid, "wt") as out:
-        out.write("accession\taccession.version\ttaxid\n")
-        for r in sorted(rows):
-            out.write(f"{r[0].split('.')[0]}\t{r[0]}\t{r[4]}\n")
+            if seq_id not in headers:
+                raise SystemExit(f"{seq_id}: no header found in {genome}")
+            header = headers[seq_id]
+            molecule, role = report.get(seq_id, ("unknown", ""))
+            organelle, evidence = classify_organelle(molecule, header)
 
-    with open(args.organelles, "w") as out:
-        out.write("\t".join(columns) + "\n")
-        for r in rows:
-            if r[8]:
-                out.write("\t".join(map(str, r)) + "\n")
+            g = genomes[genome]
+            taxid, species = sequence_taxids.get(seq_id, (g["tax_id"], g["species_taxid"]))
+            if not taxid:
+                raise SystemExit(f"{seq_id}: no taxID")
+            row = "\t".join(map(str, [seq_id, genome, p[i_shard], p[i_length], taxid, species,
+                                      molecule, role, organelle, evidence, header])) + "\n"
+            out.write(row)
+            if organelle:
+                organelles.write(row)
+                counts[f"organelle_{organelle}_{evidence}"] += 1
+            acc2taxid.write(f"{seq_id}\t{taxid}\n")
+            taxids.add(taxid)
+            n_rows += 1
+            counts[f"molecule_{molecule}"] += 1
+
+        with gzip.open(f"{args.acc2taxid}.partial", "wt", compresslevel=1) as a2t:
+            a2t.write("accession\taccession.version\ttaxid\n")
+            for line in acc2taxid.sorted():
+                seq_id, taxid = line.rstrip("\n").split("\t")
+                a2t.write(f"{seq_id.split('.')[0]}\t{seq_id}\t{taxid}\n")
+    for path in (args.sequences, args.organelles, args.acc2taxid):
+        os.replace(f"{path}.partial", path)
+    try:
+        os.rmdir(tmpdir)
+    except OSError:
+        pass
 
     with open(args.log, "w") as out:
         out.write("metric\tvalue\n")
-        out.write(f"sequences\t{len(rows)}\n")
-        out.write(f"taxids\t{len({r[4] for r in rows})}\n")
+        out.write(f"sequences\t{n_rows}\n")
+        out.write(f"taxids\t{len(taxids)}\n")
         for key, value in sorted(counts.items()):
             out.write(f"{key}\t{value}\n")
-
 
 if __name__ == "__main__":
     main()

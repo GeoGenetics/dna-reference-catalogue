@@ -109,7 +109,8 @@ rule check_shards:
     output:
         f"{META}/{{source}}.shards.summary.tsv",
     resources:
-        mem_mb=lambda wc: large_step(wc.source, "mem_mb", 4000),
+        # one shard's IDs (up to 16.7 M) at a time
+        mem_mb=lambda wc: large_step(wc.source, "mem_mb", 16000),
         runtime=lambda wc: large_step(wc.source, "runtime", 60),
     params:
         max_bytes=MAX_BYTES,

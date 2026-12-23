@@ -11,7 +11,6 @@ with an error if they differ from the plan or break a limit.
 """
 
 import argparse
-import csv
 import gzip
 import os
 import subprocess
@@ -36,11 +35,16 @@ def main():
 
     by_genome = defaultdict(list)
     planned_bytes = planned_seqs = 0
+    # The plan can hold hundreds of millions of rows: split lines directly.
     with gzip.open(args.plan, "rt") as handle:
-        for row in csv.DictReader(handle, delimiter="\t"):
-            if row["shard"] == args.shard:
-                by_genome[row["genome"]].append(row["sequence_id"])
-                planned_bytes += int(row["fasta_bytes"])
+        header = next(handle).rstrip("\n").split("\t")
+        i_id, i_genome, i_bytes, i_shard = (header.index(c) for c in
+                                            ("sequence_id", "genome", "fasta_bytes", "shard"))
+        for line in handle:
+            row = line.rstrip("\n").split("\t")
+            if row[i_shard] == args.shard:
+                by_genome[row[i_genome]].append(row[i_id])
+                planned_bytes += int(row[i_bytes])
                 planned_seqs += 1
 
     written_bytes = written_seqs = 0

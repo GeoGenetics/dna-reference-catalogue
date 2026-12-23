@@ -55,10 +55,12 @@ default-resources:
   runtime: 60
   mem_mb: 4000
 
-# Steps that need more. The steps that hold all of ONE source's sequences
-# (plan_shards, check_shards, sequence_table, sequence_filters_source_report)
-# take their memory and time from the source's `large_steps` in config.yaml,
-# so only a very large source (PhyloNorway) asks for a large node.
+# Steps that need more. The steps that go through all of ONE source's
+# sequences (plan_shards, check_shards, sequence_table,
+# sequence_filters_source_report) take their memory and time from the
+# source's `large_steps` in config.yaml. Since the eukaryote test build
+# (625 million sequences) they sort on disk rather than holding every
+# sequence in memory, so their memory no longer grows with the source.
 # Sizes are generous first estimates for full builds
 # (bacteria: >1 million assemblies; core_nt: tens of millions of sequences);
 # the run's SLURM logs show what each step really used.
@@ -74,11 +76,11 @@ set-resources:
   genome_tables:
     runtime: 120
     mem_mb: 64000
-  sequence_accessions:   # ~15 M sequences x 2 accessions (eukaryotes)
+  sequence_accessions:   # sorted on disk (655 M IDs in the eukaryote test build)
     mem_mb: 16000
-    runtime: 120
-  blast_db_select:
-    runtime: 240
+    runtime: 480
+  blast_db_select:       # keeps only the excluded IDs that are in core_nt
+    runtime: 480
     mem_mb: 128000
   blast_db_volume:       # one volume read straight through (~1.3 M sequences);
     runtime: 720         # holds all selected accessions (~22 M) in memory;
@@ -87,9 +89,9 @@ set-resources:
   blast_db_extract:      # joins a chunk's parts from all volumes
     runtime: 120
     mem_mb: 2000
-  validate_release:      # all sources' sequence IDs at once
-    runtime: 480
-    mem_mb: 256000
+  validate_release:      # all sources' sequence IDs, compared sorted on disk
+    runtime: 720
+    mem_mb: 32000
   fasta_archive_unpack:  # one pass over the archive (PhyloNorway: 34 GB)
     runtime: 1440
     mem_mb: 8000

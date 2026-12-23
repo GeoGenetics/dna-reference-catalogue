@@ -67,6 +67,32 @@ def genome_taxids(paths, checks=()):
     return taxids
 
 
+def load_excluded_sequences(raw, paths):
+    """Accessions in the lists that are also in this database.
+
+    The lists hold every sequence of the genome sources: 655 million IDs
+    in the eukaryote test build, far more than fit in memory. Only those
+    that occur in the database matter, so its own accessions are read first
+    and each list is streamed against them.
+    """
+    if not paths:
+        return set()
+    with gzip.open(raw, "rt") as handle:
+        next(handle)
+        ours = {line.split("\t", 1)[0] for line in handle}
+    excluded = set()
+    for path in paths:
+        with gzip.open(path, "rt") as handle:
+            for line in handle:
+                accession = line.strip()
+                if accession in ours:
+                    excluded.add(accession)
+    del ours
+    print(f"exclude_sequences_of: {len(excluded)} of the listed accessions are in this "
+          "database", flush=True)
+    return excluded
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -98,10 +124,7 @@ def main():
 
     nodes, merged, _ = load_taxonomy(args.taxdump)
     excluded_taxa = genome_taxids(args.exclude_selected, args.exclude_checks)
-    excluded_sequences = set()
-    for path in args.exclude_sequences:
-        with gzip.open(path, "rt") as handle:
-            excluded_sequences.update(line.strip() for line in handle if line.strip())
+    excluded_sequences = load_excluded_sequences(args.input, args.exclude_sequences)
     if cfg.get("exclude_sequences_of") and not args.exclude_sequences:
         raise SystemExit("exclude_sequences_of is set, but no accession lists were given")
     seen = set()
